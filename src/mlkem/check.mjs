@@ -137,8 +137,16 @@ async function run(options, evidence, keepLines) {
     evidence.aci_receipt = 'absent';
   }
 
-  evidence.receipt_names_keyset_digest = receipt.workload_keyset_digest !== null;
-  const digestNote = evidence.receipt_names_keyset_digest ? '' : ' (the receipt does not restate the keyset digest: older box image)';
+  // The v2 receipt may leave the digest null (box_protocol_v1); a verified ACI receipt carries it,
+  // checked equal to ours by Phala's verifyReceipt. Either one restating it is enough.
+  const v2Names = receipt.workload_keyset_digest !== null;
+  const aciNames = evidence.aci_receipt === 'verified';
+  evidence.receipt_names_keyset_digest = v2Names || aciNames;
+  const digestNote = v2Names
+    ? ''
+    : aciNames
+      ? ' (the ACI receipt restates the keyset digest; the v2 receipt leaves it null, as the spec allows)'
+      : ' (no receipt restates the keyset digest: an older box image, or no ACI receipt was asked for)';
   return (
     `E2EE key ${key.key_id} (${ALGO}, ${SCHEME}): box ${serverId} opened our sealed request and ` +
     `answered under our one-time reply key; receipt ${receipt.receipt_id} signed by ${receipt.key_id} ` +

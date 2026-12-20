@@ -165,7 +165,25 @@ test('passes with a note when the receipt leaves the keyset digest null (spec al
   const result = await run(world);
 
   assert.equal(result.line.status, 'pass', result.line.detail);
-  assert.match(result.line.detail, /does not restate the keyset digest/);
+  assert.match(result.line.detail, /no receipt restates the keyset digest/);
+  assert.equal(result.evidence.receipt_names_keyset_digest, false);
+});
+
+test('a verified ACI receipt restates the keyset digest even when the v2 receipt leaves it null', async () => {
+  // Live 20 Dec (RC gate): the current box image signs the digest into the ACI receipt only
+  // (box_protocol_v1 allows null in v2); Phala's verifyReceipt checks it equals ours.
+  const world = fakeGateway({
+    reportBox: honest,
+    tamper: { keysetDigest: null, aciReceipt: { receipt_id: 'rcpt-01JF0000000000000000000000' } },
+  });
+
+  const result = await run(world);
+
+  assert.equal(result.line.status, 'pass', result.line.detail);
+  assert.equal(result.evidence.aci_receipt, 'verified');
+  assert.equal(result.evidence.receipt_names_keyset_digest, true);
+  assert.match(result.line.detail, /ACI receipt restates the keyset digest/);
+  assert.doesNotMatch(result.line.detail, /older box image|does not restate/);
 });
 
 test('fails when the ACI receipt does not verify', async () => {
