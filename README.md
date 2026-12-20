@@ -13,7 +13,7 @@ service, the image registries, and this repository).
 | `id-5` | key custody: the key provider measured into RTMR3 (the `key-provider` event) is a KMS we trust: our own dstack KMS, or one on Phala's public KMS list. See [Key custody](#key-custody-id-5) | this tool |
 | `id-6` | Phala's channel check knows TLS and X25519 only: shown as `N/A` | `@phala/aci-verifier` |
 | `id-6.mlkem` | one real sealed chat to the attested ML-KEM-768 key: the box that answered opened it with that key, and its signed receipt binds this request and answer | this tool |
-| `gpu.fresh` | with `--gpu fresh`: NVIDIA signed the GPUs' evidence over a nonce derived from ours (NRAS v3, ES384 under NVIDIA's JWKS), and they are the same GPUs as the boot record measured into RTMR3: the UEIDs NVIDIA signed must equal the boot record's (shown as `same GPU as the boot record: PASS`; `--json` has both lists) | this tool |
+| `gpu.fresh` | with `--gpu fresh`: NVIDIA signed the GPUs' evidence over a nonce derived from ours (NRAS v3, ES384 under NVIDIA's JWKS), and they are the same GPUs as the boot record measured into RTMR3: the UEIDs NVIDIA signed must equal the boot record's (shown as `same GPU as the boot record: PASS`; `--json` has both lists). On a CPU box it is `N/A`, not a failure: only when the measured boot has no GPU record (no `gpu-attestation` event in RTMR3), the measured compose reserves no GPU, and the box offers no GPU evidence | this tool |
 | `image:<name>` | each image the measured compose pins (and the engine the keyset names) is what its Dockerfile builds at the commit: see below | this tool |
 
 `VERIFIED` only when every line that ran passed. Exit code 0 = verified, 1 = not, 2 = usage.
