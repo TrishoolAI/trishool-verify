@@ -219,7 +219,28 @@ export async function checkImage(options) {
     let workdir = base.config.config?.WorkingDir || '/';
     const vars = { ...stage.vars };
     let layerIndex = 0;
-    const context = { source, commit: commitFull, stage, base, image, python, fetch, registry, seen, notes: out.notes, packages: [] };
+    // The base image's own files, read only if a rule needs one (vLLM's CPU base ships Python with
+    // no bytecode, so our first python3 step writes the standard library's). Its layers are checked
+    // against the base's diff ids, so a file here is the digest-pinned base's.
+    let baseFiles;
+    const baseEntry = async (path) => {
+      if (baseFiles === undefined) {
+        const files = new Map();
+        for (const [i, descriptor] of base.manifest.layers.entries()) {
+          log(`image ${ref}: base layer ${i} (${descriptor.size} bytes), for a source file`);
+          const layer = await readLayer(await registry.blob(base, descriptor.digest), descriptor.mediaType);
+          if (layer.diffId !== baseIds[i]) throw new Error(`base layer ${i}: its contents hash to ${layer.diffId}, the base config says ${baseIds[i]}`);
+          for (const e of layer.entries) {
+            if (e.type === 'whiteout') files.delete(e.path);
+            else if (e.type === 'opaque') for (const k of [...files.keys()]) { if (k.startsWith(`${e.path}/`)) files.delete(k); }
+            else files.set(e.path, { type: e.type, size: e.size });
+          }
+        }
+        baseFiles = files;
+      }
+      return baseFiles.get(path);
+    };
+    const context = { source, commit: commitFull, stage, base, image, python, fetch, registry, seen, baseEntry, notes: out.notes, packages: [] };
     for (let i = 0; i < Math.min(ours.length, instructions.length); i += 1) {
       const ins = instructions[i];
       if (ins.op === 'ARG') for (const [k, v] of ins.pairs) vars[k] = stage.buildArgs[k] ?? v ?? '';
@@ -307,7 +328,7 @@ async function commitOf(commit, commitSource, image, registry) {
 function keepBytes(path) {
   return (
     path.endsWith('.pyc') ||
-    /^var\/lib\/dpkg\/(status|info\/[^/]+\.(list|md5sums|conffiles))$/.test(path) ||
+    /^var\/lib\/dpkg\/(status|info\/[^/]+\.(list|md5sums|conffiles)|alternatives\/[^/]+)$/.test(path) ||
     /\.dist-info\/(RECORD|METADATA)$/.test(path) ||
     /^etc\/(passwd|group|shadow|gshadow)$/.test(path) ||
     /example_hidden_states_connector\.py$/.test(path) ||

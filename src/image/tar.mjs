@@ -48,6 +48,14 @@ function paxRecords(data) {
 
 const clean = (path) => path.replace(/^\.\//, '').replace(/^\/+/, '').replace(/\/+$/, '');
 
+/** An entry's path and kind; a whiteout or opaque marker names the path it removes. */
+function kindOf(path, flag) {
+  const base = path.split('/').pop();
+  if (base === '.wh..wh..opq') return { path: path.split('/').slice(0, -1).join('/'), type: 'opaque' };
+  if (base.startsWith('.wh.')) return { path: [...path.split('/').slice(0, -1), base.slice(4)].join('/'), type: 'whiteout' };
+  return { path, type: KINDS[flag] ?? `other(${flag})` };
+}
+
 /** Reads one layer blob. Returns { diffId, entries: [{ path, type, mode, size, link?, sha256?, data? }] }. */
 export async function readLayer(blob, mediaType, { keep = () => false, md5 = false } = {}) {
   const tar = await untar(blob, mediaType);
@@ -75,16 +83,7 @@ export async function readLayer(blob, mediaType, { keep = () => false, md5 = fal
     pax = {};
     longName = undefined;
     longLink = undefined;
-    let path = clean(name);
-    let type = KINDS[flag] ?? `other(${flag})`;
-    const base = path.split('/').pop();
-    if (base === '.wh..wh..opq') {
-      path = path.split('/').slice(0, -1).join('/');
-      type = 'opaque';
-    } else if (base.startsWith('.wh.')) {
-      path = [...path.split('/').slice(0, -1), base.slice(4)].join('/');
-      type = 'whiteout';
-    }
+    const { path, type } = kindOf(clean(name), flag);
     const entry = { path, type, mode: octal(block, 100, 8) & 0o7777, size };
     if (type === 'symlink' || type === 'hardlink') entry.link = link;
     if (type === 'file') {
@@ -95,4 +94,91 @@ export async function readLayer(blob, mediaType, { keep = () => false, md5 = fal
     if (path !== '') entries.push(entry);
   }
   return { diffId, entries };
+}
+
+function decompressor(mediaType) {
+  if (/tar\+gzip$|tar\.gzip$|\.gzip$/.test(mediaType) || mediaType.endsWith('rootfs.diff.tar.gzip')) return zlib.createGunzip();
+  if (/tar\+zstd$/.test(mediaType)) {
+    if (!zlib.createZstdDecompress) throw new Error('this Node has no zstd: use Node 22.15 or later');
+    return zlib.createZstdDecompress();
+  }
+  if (/\.tar$|layer\.v1\.tar$/.test(mediaType)) return undefined;
+  throw new Error(`layer media type ${mediaType} is not one this tool reads`);
+}
+
+/** Lists one layer blob without holding it unpacked (a base layer can pass Node's buffer limit).
+ *  Returns { diffId, entries: [{ path, type, size, link? }] }: no hashes, no bytes. */
+export async function listLayer(blob, mediaType) {
+  const unpack = decompressor(mediaType);
+  const hash = crypto.createHash('sha256');
+  const entries = [];
+  let header = Buffer.alloc(0);
+  let skip = 0;
+  let collect;
+  let collected = [];
+  let pax = {};
+  let longName;
+  let longLink;
+  let done = false;
+
+  const onHeader = (block) => {
+    if (block.every((b) => b === 0)) { done = true; return; }
+    const size = octal(block, 124, 12);
+    const flag = String.fromCharCode(block[156]);
+    skip = Math.ceil(size / 512) * 512;
+    if (flag === 'x' || flag === 'L' || flag === 'K') { collect = { flag, size }; collected = []; return; }
+    if (flag === 'g') return;
+    const prefix = text(block, 345, 155);
+    const name = pax.path ?? longName ?? (prefix ? `${prefix}/${text(block, 0, 100)}` : text(block, 0, 100));
+    const link = pax.linkpath ?? longLink ?? text(block, 157, 100);
+    pax = {};
+    longName = undefined;
+    longLink = undefined;
+    const { path, type } = kindOf(clean(name), flag);
+    const entry = { path, type, size };
+    if (type === 'symlink' || type === 'hardlink') entry.link = link;
+    if (path !== '') entries.push(entry);
+  };
+  const onCollected = () => {
+    const data = Buffer.concat(collected).subarray(0, collect.size);
+    if (collect.flag === 'x') pax = paxRecords(data);
+    if (collect.flag === 'L') longName = text(data, 0, data.length);
+    if (collect.flag === 'K') longLink = text(data, 0, data.length);
+    collect = undefined;
+  };
+  const feed = (chunk) => {
+    hash.update(chunk);
+    let at = 0;
+    while (at < chunk.length && !done) {
+      if (skip > 0) {
+        const take = Math.min(skip, chunk.length - at);
+        if (collect) collected.push(chunk.subarray(at, at + take));
+        skip -= take;
+        at += take;
+        if (skip === 0 && collect) onCollected();
+        continue;
+      }
+      const take = Math.min(512 - header.length, chunk.length - at);
+      header = Buffer.concat([header, chunk.subarray(at, at + take)]);
+      at += take;
+      if (header.length === 512) {
+        const block = header;
+        header = Buffer.alloc(0);
+        onHeader(block);
+      }
+    }
+  };
+  if (!unpack) feed(blob);
+  else {
+    await new Promise((resolve, reject) => {
+      unpack.on('data', (chunk) => {
+        if (done) hash.update(chunk);
+        else feed(chunk);
+      });
+      unpack.on('end', resolve);
+      unpack.on('error', reject);
+      unpack.end(blob);
+    });
+  }
+  return { diffId: `sha256:${hash.digest('hex')}`, entries };
 }
