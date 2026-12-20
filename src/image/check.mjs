@@ -10,7 +10,7 @@
 //     "unexplained", and fails. A file explained but not byte-compared says so.
 
 import crypto from 'node:crypto';
-import { readLayer } from './tar.mjs';
+import { readLayer, listLayer } from './tar.mjs';
 import { parseDockerfile, finalStage, expectedConfig, substitute } from './dockerfile.mjs';
 import { runRules } from './rules.mjs';
 
@@ -228,7 +228,7 @@ export async function checkImage(options) {
         const files = new Map();
         for (const [i, descriptor] of base.manifest.layers.entries()) {
           log(`image ${ref}: base layer ${i} (${descriptor.size} bytes), for a source file`);
-          const layer = await readLayer(await registry.blob(base, descriptor.digest), descriptor.mediaType);
+          const layer = await listLayer(await registry.blob(base, descriptor.digest), descriptor.mediaType);
           if (layer.diffId !== baseIds[i]) throw new Error(`base layer ${i}: its contents hash to ${layer.diffId}, the base config says ${baseIds[i]}`);
           for (const e of layer.entries) {
             if (e.type === 'whiteout') files.delete(e.path);
