@@ -127,3 +127,63 @@ test('saved H100 evidence: the fresh evidence is for our nonce and the same GPU 
   assert.equal(result.evidence.same_gpus_as_boot, true);
   assert.match(result.detail, /same GPU as the boot record in RTMR3: PASS/);
 });
+
+// A CPU box (RC gate, 20 Dec 2026): the measured boot has no GPU record and the measured compose
+// reserves no GPU, so there is no GPU to check: gpu.fresh is not applicable, not failed. Only
+// measured facts decide it (the compose is id-4's, the event log is RTMR3's replay): anything
+// GPU-shaped keeps the check and its failures.
+const CPU_COMPOSE = JSON.stringify({ docker_compose_file: 'services:\n  engine:\n    image: "r.test/trishool-engine@sha256:' + 'e'.repeat(64) + '"\n' });
+const GPU_COMPOSE = JSON.stringify({ docker_compose_file: 'services:\n  engine:\n    image: "r.test/trishool-engine@sha256:' + 'e'.repeat(64) + '"\n    deploy:\n      resources:\n        reservations:\n          "devices":\n            - "driver": "nvidia"\n              "count": "all"\n              "capabilities":\n                - "gpu"\n' });
+const KEY_PROVIDER = { imr: 3, event_type: 134217729, digest: '00', event: 'key-provider', event_payload: '7b7d' };
+const cpuReport = ({ compose = CPU_COMPOSE, nvidia, events = [KEY_PROVIDER] } = {}) => ({
+  attestation: { evidence: { app_compose: compose, event_log: JSON.stringify(events), ...(nvidia ? { nvidia } : {}) } },
+});
+const checkReport = (nras, r) => checkFreshGpu({ report: r, nonce: NONCE, keysetDigest: KEYSET, fetch: nras.fetch, now: nras.now });
+
+test('a GPU compose with no measured GPU boot record still fails (not n/a)', async () => {
+  const nras = fakeNras();
+
+  const line = await checkReport(nras, cpuReport({ compose: GPU_COMPOSE }));
+
+  assert.equal(line.status, 'fail');
+  assert.equal(nras.calls.length, 0);
+});
+
+test('a measured GPU boot record without fresh evidence still fails (not n/a)', async () => {
+  const block = nvidiaBlock(GPU_NONCE, { error: 'gpu_unavailable' });
+
+  const line = await checkReport(fakeNras(), cpuReport({ nvidia: block.nvidia, events: JSON.parse(block.event_log) }));
+
+  assert.equal(line.status, 'fail');
+  assert.match(line.detail, /gpu_unavailable/);
+});
+
+test('a report with no compose to read is not called a CPU box', async () => {
+  const line = await checkReport(fakeNras(), { attestation: { evidence: { event_log: '[]' } } });
+
+  assert.equal(line.status, 'fail');
+});
+
+test('a box claiming GPU boot evidence that RTMR3 does not measure is not called a CPU box', async () => {
+  const block = nvidiaBlock(GPU_NONCE);
+
+  const line = await checkReport(fakeNras(), cpuReport({ nvidia: block.nvidia }));
+
+  assert.equal(line.status, 'fail');
+});
+
+test('CPU box: no measured GPU, no GPU in the compose, no evidence: n/a, NVIDIA not called', async () => {
+  const nras = fakeNras();
+
+  const line = await checkReport(nras, cpuReport());
+
+  assert.equal(line.status, 'n/a', line.detail);
+  assert.match(line.detail, /CPU box/);
+  assert.equal(nras.calls.length, 0);
+});
+
+test('CPU box that answers gpu_unavailable (it has no GPU to collect from): n/a', async () => {
+  const line = await checkReport(fakeNras(), cpuReport({ nvidia: { nonce: GPU_NONCE, attest_gpu: '', error: 'gpu_unavailable' } }));
+
+  assert.equal(line.status, 'n/a', line.detail);
+});

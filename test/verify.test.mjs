@@ -127,3 +127,13 @@ test('a saved report is checked without the gateway; the live channel check is s
 test('a saved report without its nonce is refused', async () => {
   await assert.rejects(run(parts(), { savedReport: report() }), /nonce/);
 });
+
+test('VERIFIED on a CPU box: gpu.fresh n/a does not count against the verdict', async () => {
+  const p = parts();
+  p.checkFreshGpu = async () => ({ id: 'gpu.fresh', title: 'gpu', status: 'n/a', detail: 'CPU box' });
+
+  const result = await run(p, { gpu: 'fresh' });
+
+  assert.equal(result.lines.find((l) => l.id === 'gpu.fresh').status, 'n/a');
+  assert.equal(result.verified, true);
+});

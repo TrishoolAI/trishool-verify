@@ -20,6 +20,31 @@ const refuse = (reason) => {
 };
 const line = (status, detail) => ({ id: LINE_ID, title: TITLE, status, detail });
 
+const eventsOf = (ev) => (typeof ev.event_log === 'string' ? JSON.parse(ev.event_log) : ev.event_log ?? []);
+
+/** Why this is a CPU box, from measured facts only, or null. The compose is the one id-4 proves;
+ *  the event log is the one RTMR3 replays. A CPU box: no gpu-attestation event, no GPU reserved in
+ *  the compose, and no boot GPU evidence offered (a box offering any is not taken at its word). */
+export function cpuBoxReason(evidence) {
+  if (typeof evidence?.app_compose !== 'string') return null;
+  let file;
+  try {
+    file = JSON.parse(evidence.app_compose).docker_compose_file;
+  } catch {
+    return null;
+  }
+  if (typeof file !== 'string' || /nvidia|capabilities:\s*\[?\s*["']?gpu/i.test(file) || /["']?gpu["']?\s*$/im.test(file)) return null;
+  let events;
+  try {
+    events = eventsOf(evidence);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(events) || events.length === 0 || events.some((e) => e.event === 'gpu-attestation')) return null;
+  if ((evidence.nvidia?.boottime_gpu_evidence ?? []).length > 0 || evidence.nvidia?.attest_gpu) return null;
+  return 'CPU box: the measured boot has no GPU record (no gpu-attestation event in RTMR3) and the measured compose reserves no GPU, so there is no GPU to check';
+}
+
 /** The GPU nonce for a keyset digest and our nonce: sha256 of the ACI statement. */
 export function gpuNonceFor(keysetDigest, nonce) {
   return crypto.createHash('sha256').update(attestationStatement(keysetDigest, nonce)).digest('hex');
@@ -48,7 +73,7 @@ function measuredBootUeids(evidence) {
   const bundles = evidence.nvidia?.boottime_gpu_evidence ?? [];
   if (bundles.length !== 1) refuse(`expected one boot GPU record, the report has ${bundles.length}`);
   const record = Buffer.from(bundles[0].evidence, 'hex');
-  const events = typeof evidence.event_log === 'string' ? JSON.parse(evidence.event_log) : evidence.event_log ?? [];
+  const events = eventsOf(evidence);
   const measured = events.filter((e) => e.event === 'gpu-attestation');
   if (measured.length !== 1) refuse('the event log has no single gpu-attestation event');
   const event = decodeJson(measured[0].event_payload);
@@ -63,6 +88,11 @@ function measuredBootUeids(evidence) {
 /** Check the report's fresh GPU evidence. `fetch`, `now` and the NRAS base are injectable. */
 export async function checkFreshGpu({ report, nonce, keysetDigest, fetch = globalThis.fetch, now = Date.now, nras = NRAS }) {
   const evidence = { };
+  const cpu = cpuBoxReason(report?.attestation?.evidence);
+  if (cpu) {
+    evidence.cpu_box = true;
+    return { ...line('n/a', cpu), evidence };
+  }
   try {
     const detail = await run();
     return { ...line('pass', detail), evidence };
