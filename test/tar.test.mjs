@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
-import { readLayer } from '../src/image/tar.mjs';
+import { readLayer, listLayer } from '../src/image/tar.mjs';
 import { tarLayer } from './support/tar-builder.mjs';
 
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -49,4 +49,27 @@ test('an opaque-directory marker is its own kind', async () => {
 
 test('refuses a layer media type it cannot read', async () => {
   await assert.rejects(readLayer(Buffer.alloc(0), 'application/x-unknown'), /media type/);
+});
+
+// A base layer can unpack to more than one Node buffer holds (vLLM's CPU base: one layer > 2 GB),
+// so the base-file index streams it: names, kinds, sizes and the diff id, no bytes kept.
+test('listing a layer streams it: the same names, kinds, sizes and diff id as reading it', async () => {
+  const long = `opt/${'y'.repeat(130)}/mod.py`;
+  const { gz, diffId } = tarLayer([
+    { path: 'usr/' },
+    { path: 'usr/lib/os.py', data: 'import sys\n'.repeat(300) },
+    { path: 'usr/lib/link', type: 'symlink', link: 'os.py' },
+    { path: 'usr/lib/.wh.gone', data: '' },
+    { path: long, data: 'z' },
+  ]);
+
+  const listed = await listLayer(gz, 'application/vnd.oci.image.layer.v1.tar+gzip');
+  const read = await readLayer(gz, 'application/vnd.oci.image.layer.v1.tar+gzip');
+
+  assert.equal(listed.diffId, diffId);
+  assert.deepEqual(listed.entries, read.entries.map(({ path, type, size, link }) => ({ path, type, size, ...(link !== undefined ? { link } : {}) })));
+});
+
+test('listing refuses a layer media type it cannot read', async () => {
+  await assert.rejects(listLayer(Buffer.alloc(0), 'application/x-unknown'), /media type/);
 });

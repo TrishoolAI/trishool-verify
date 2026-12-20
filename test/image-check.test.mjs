@@ -31,9 +31,9 @@ function pyc(sourceSize) {
   return b;
 }
 
-function world({ copyLayer, runLayer, rmLayer, env, history } = {}) {
+function world({ copyLayer, runLayer, rmLayer, env, history, baseEntries = [] } = {}) {
   const reg = fakeRegistry();
-  const baseLayer = tarLayer([{ path: 'usr/' }, { path: 'usr/bin/python3', data: 'py' }, { path: 'var/cache/junk/x', data: 'j' }]);
+  const baseLayer = tarLayer([{ path: 'usr/' }, { path: 'usr/bin/python3', data: 'py' }, { path: 'var/cache/junk/x', data: 'j' }, ...baseEntries]);
   const base = reg.push('lib/base', { layers: [baseLayer], history: [{ created_by: 'ADD rootfs /' }], config: { Env: BASE_ENV, Cmd: ['bash'] } });
   const layers = [
     baseLayer,
@@ -210,4 +210,30 @@ test('a file an earlier layer already brought, re-recorded with the same bytes, 
 
   assert.equal(same.status, 'pass', JSON.stringify(same.problems));
   assert.equal(changed.status, 'fail');
+});
+
+// vLLM's CPU base ships a Python with no bytecode, so the first python3 step of ours writes the
+// standard library's: the source is in the base image (pinned by digest), not in a layer of ours.
+const STDLIB = 'import os\n';
+const stdlibPyc = (size) => tarLayer([{ path: 'opt/app/__pycache__/app.cpython-312.pyc', data: pyc(APP.length) }, { path: 'usr/lib/py/__pycache__/' }, { path: 'usr/lib/py/__pycache__/os.cpython-312.pyc', data: pyc(size) }]);
+
+test('bytecode of a source that is nowhere in the image, base included, is not explained', async () => {
+  const result = await run(world({ runLayer: stdlibPyc(STDLIB.length) }));
+
+  assert.equal(result.status, 'fail');
+  assert.ok(result.problems.some((p) => /os\.cpython-312\.pyc/.test(p)));
+});
+
+test('bytecode of a base-image source whose size the header does not name is not explained', async () => {
+  const result = await run(world({ baseEntries: [{ path: 'usr/lib/py/' }, { path: 'usr/lib/py/os.py', data: STDLIB }], runLayer: stdlibPyc(999) }));
+
+  assert.equal(result.status, 'fail');
+  assert.ok(result.problems.some((p) => /os\.cpython-312\.pyc/.test(p)));
+});
+
+test('bytecode of a source in the base image (pinned by digest) is explained, and says so', async () => {
+  const result = await run(world({ baseEntries: [{ path: 'usr/lib/py/' }, { path: 'usr/lib/py/os.py', data: STDLIB }], runLayer: stdlibPyc(STDLIB.length) }));
+
+  assert.equal(result.status, 'pass', JSON.stringify(result.problems));
+  assert.match(result.layers[1].explained.map((e) => e.why).join(' '), /\/usr\/lib\/py\/os\.py \(base image\)/);
 });

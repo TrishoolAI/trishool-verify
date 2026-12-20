@@ -16,7 +16,7 @@ const run = promisify(execFile);
 const abs = (p) => `/${p.replace(/^\/+/, '')}`;
 const sha256 = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
 
-const PACKAGE_RECORDS = /^var\/(lib\/(dpkg|apt|ucf|systemd\/deb-systemd-helper-enabled)|cache\/(debconf|ldconfig)|log\/(apt|dpkg\.log))(\/|$)/;
+const PACKAGE_RECORDS = /^var\/(lib\/(dpkg|apt|ucf|systemd\/deb-systemd-helper-enabled)|cache\/(debconf|ldconfig)|log\/(apt|dpkg\.log|alternatives\.log|faillog|lastlog))(\/|$)/;
 const ACCOUNTS = /^etc\/(passwd|group|shadow|gshadow|subuid|subgid)-?$|^etc\/\.pwd\.lock$/;
 const VENV_FILES = /^(pyvenv\.cfg|\.gitignore|CACHEDIR\.TAG|lib64|bin\/(activate.*|deactivate\.bat|pydoc\.bat|python[0-9.]*)|lib\/python[0-9.]+\/site-packages\/_virtualenv\.(py|pth))$/;
 // Files a package's install script makes when missing (not in its file list).
@@ -71,6 +71,31 @@ function pythonRecords(layer) {
   return { files, packages };
 }
 
+// Ubuntu 22.04 merges /usr: dpkg lists /lib/x, /bin/x, /sbin/x; the layer holds usr/lib/x etc.
+const MERGED_USR = /^usr\/((?:lib|lib32|lib64|libx32|bin|sbin)\/.+)$/;
+
+/** update-alternatives, run by a package this layer installed: the generic link (usr/bin/rsh →
+ *  /etc/alternatives/rsh) and its choice (etc/alternatives/rsh → /usr/bin/ssh) are explained only
+ *  when var/lib/dpkg/alternatives/<name> in this layer names that link and lists that choice, and
+ *  an installed package owns the choice. */
+function alternativeLink(path, target, present, owner) {
+  const choice = /^etc\/alternatives\/([^/]+)$/.exec(path);
+  const name = choice?.[1] ?? /^\/etc\/alternatives\/([^/]+)$/.exec(target ?? '')?.[1];
+  const record = name && present.get(`var/lib/dpkg/alternatives/${name}`)?.data?.toString('utf8');
+  if (!record) return undefined;
+  const lines = record.split('\n');
+  const linkPath = lines[1];
+  const blank = lines.indexOf('', 2);
+  const choices = new Set();
+  for (let i = blank + 1; i + 1 < lines.length && lines[i] !== ''; i += 2) choices.add(lines[i]);
+  if (choice) {
+    const chosen = (target ?? '').replace(/^\/+/, '');
+    if (!choices.has(`/${chosen}`) || !owner.has(chosen)) return undefined;
+    return `update-alternatives choice for ${name}: /${chosen}, an installed package's file (var/lib/dpkg/alternatives/${name})`;
+  }
+  return linkPath === `/${path}` ? `update-alternatives link for ${name} (var/lib/dpkg/alternatives/${name})` : undefined;
+}
+
 /** dpkg data for packages this layer installed: their file lists, md5sums, conffiles, versions. */
 function debianRecords(layer) {
   const byPath = Object.fromEntries(layer.entries.filter((e) => e.data).map((e) => [e.path, e.data.toString('utf8')]));
@@ -120,10 +145,22 @@ function lockVersions(text) {
   return versions;
 }
 
+/** The vLLM source to fetch the unpatched file from: the base image's revision label, or, for a base
+ *  with none (vLLM's CPU image), the release tag of the version our build step requires. */
+export function vllmRevision(ctx) {
+  const label = ctx.base.config.config?.Labels?.['org.opencontainers.image.revision'];
+  if (label) return { revision: label, from: 'the base image\'s revision label' };
+  for (const ins of ctx.stage?.instructions ?? []) {
+    const version = ins.op === 'RUN' && /check_vllm_flags\.py\b.*--vllm-version\s+(\d+\.\d+\.\d+)(\s|$)/.exec(ins.command ?? '');
+    if (version) return { revision: `v${version[1]}`, from: 'the vLLM version the build\'s own check requires (check_vllm_flags.py --vllm-version)' };
+  }
+  return undefined;
+}
+
 async function patchedConnector(path, ctx, patchSource) {
-  const revision = ctx.base.config.config?.Labels?.['org.opencontainers.image.revision'];
+  const { revision } = vllmRevision(ctx) ?? {};
   const relative = PATCHED.exec(path)[2];
-  if (!revision) return { why: 'the base image names no source revision, so the original file cannot be fetched' };
+  if (!revision) return { why: 'the base image names no source revision and the build requires no vLLM version, so the original file cannot be fetched' };
   const url = `https://raw.githubusercontent.com/vllm-project/vllm/${revision}/${relative}`;
   const answer = await (ctx.fetch ?? globalThis.fetch)(url, { signal: AbortSignal.timeout(60_000) });
   if (!answer.ok) return { why: `vLLM's source at ${revision.slice(0, 12)} answered HTTP ${answer.status}` };
@@ -209,18 +246,24 @@ export async function runRules(ins, layer, ctx) {
       if (e.type === 'file' && record.sha256 !== e.sha256) return { path: p, verdict: 'differs', why: `not the file ${record.package} ${record.version}'s RECORD lists` };
       return { path: p, verdict: 'explained', why: `${record.package} ${record.version}: matches its RECORD (the version is pinned; the wheel itself is not re-downloaded)` };
     }
-    const owned = debian.owner.get(p);
+    const merged = MERGED_USR.exec(p);
+    const owned = debian.owner.get(p) ?? (merged ? debian.owner.get(merged[1]) : undefined);
     if (owned) {
-      if (e.type === 'file' && owned.md5 && owned.md5 !== e.md5) return { path: p, verdict: 'differs', why: `not the file ${owned.pkg} ${owned.version} lists (md5)` };
+      const as = debian.owner.has(p) ? '' : ` (listed as /${merged[1]}: merged /usr)`;
+      if (e.type === 'file' && owned.md5 && owned.md5 !== e.md5) return { path: p, verdict: 'differs', why: `not the file ${owned.pkg} ${owned.version} lists (md5)${as}` };
       const how = e.type === 'file' ? (owned.md5 ? 'matches dpkg md5sums' : 'listed, no checksum') : `${e.type} in its file list`;
-      return { path: p, verdict: 'explained', why: `Debian/Ubuntu package ${owned.pkg} ${owned.version}: ${how}` };
+      return { path: p, verdict: 'explained', why: `Debian/Ubuntu package ${owned.pkg} ${owned.version}: ${how}${as}` };
+    }
+    if (e.type === 'symlink' && debian.packages.length > 0) {
+      const alternative = alternativeLink(p, e.link, present, debian.owner);
+      if (alternative) return { path: p, verdict: 'explained', why: alternative };
     }
     const earlier = ctx.seen.get(p);
     if (e.type === 'file' && earlier?.type === 'file' && earlier.sha256 === e.sha256) {
       return { path: p, verdict: 'explained', why: 'same bytes as the file an earlier layer of ours brought (re-recorded: its timestamp or mode changed)' };
     }
     const bc = BYTECODE.exec(p);
-    if (bc && e.type === 'file') return bytecode(e, `${bc[1]}/${bc[2]}.py`);
+    if (bc && e.type === 'file') return await bytecode(e, `${bc[1]}/${bc[2]}.py`);
     if (e.type === 'dir' && parents.has(p)) return { path: p, verdict: 'explained', why: 'directory holding files of this step' };
     if (e.type === 'dir' && new RegExp(`(^|\\s)${abs(p).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\s|$|/)`).test(command)) return { path: p, verdict: 'explained', why: 'directory the command makes' };
     if (e.type === 'dir' && TOP_DIRS.test(p)) return { path: p, verdict: 'explained', why: 'top-level directory re-recorded with no contents (its timestamp changed during the step)' };
@@ -250,13 +293,15 @@ export async function runRules(ins, layer, ctx) {
     return { path: p, verdict: 'unexplained', why: `${e.type} no rule for this step explains` };
   }
 
-  function bytecode(e, sourcePath) {
+  async function bytecode(e, sourcePath) {
     const header = bytecodeHeader(e.data);
-    const fromMount = mounts.get(sourcePath);
-    const earlier = ctx.seen.get(sourcePath) ?? present.get(sourcePath);
-    const size = earlier?.size ?? (fromMount !== undefined ? ctx.mountSizes?.get(fromMount) : undefined);
-    const name = fromMount !== undefined ? `${abs(sourcePath)} (bind mount of ${fromMount})` : abs(sourcePath);
     if (header === undefined) return { path: e.path, verdict: 'unexplained', why: 'not Python bytecode' };
+    const fromMount = mounts.get(sourcePath);
+    const ours = ctx.seen.get(sourcePath) ?? present.get(sourcePath);
+    const inBase = ours === undefined && fromMount === undefined ? await ctx.baseEntry?.(sourcePath) : undefined;
+    const earlier = ours ?? (inBase?.type === 'file' ? inBase : undefined);
+    const size = earlier?.size ?? (fromMount !== undefined ? ctx.mountSizes?.get(fromMount) : undefined);
+    const name = fromMount !== undefined ? `${abs(sourcePath)} (bind mount of ${fromMount})` : inBase !== undefined && earlier === inBase ? `${abs(sourcePath)} (base image)` : abs(sourcePath);
     if (size === undefined) return { path: e.path, verdict: 'unexplained', why: `bytecode of ${abs(sourcePath)}, which is not in the image or a mount of this step` };
     if (header.kind === 'timestamp' && header.size !== size) return { path: e.path, verdict: 'unexplained', why: `bytecode header names a ${header.size}-byte source, ${name} is ${size} bytes` };
     if (e.path.startsWith('tmp/')) ctx.notes.push(`${abs(e.path)}: Python bytecode a build-time check left in /tmp (explained, harmless, but the Dockerfile means to leave nothing)`);

@@ -66,13 +66,18 @@ For each image, pinned by digest (every manifest and blob is checked against its
 4. **Every file in our layers**, one of:
    - **same**: byte-equal (sha256) to the repo file the `COPY` names at that commit;
      our own Python package in the agent's venv against `src/`; the vLLM file our patch changes,
-     re-made here: vLLM's file at the revision the pinned base names, with
+     re-made here: vLLM's file at the revision the pinned base names (vLLM's CPU image names none:
+     then the release tag of the version the build's own check requires, `--vllm-version`), with
      `image/patch_hidden_states_cpu.py` from the commit run on it;
    - **explained**, with the reason, for example: a third-party Python file matching its package's
      `RECORD` (versions pinned in `uv.lock`; the wheel is not re-downloaded); a Debian/Ubuntu package
      file matching dpkg's `md5sums` (package name and version are reported; how Ubuntu compiled it
-     cannot be checked); Python bytecode whose header names a source of the right size (the
-     bytecode itself is not compared); dpkg/apt/debconf records; account files after `useradd`;
+     cannot be checked), also under merged `/usr` (dpkg lists `/lib/x`, the layer holds `usr/lib/x`);
+     `update-alternatives` links its record in the layer names, to a package's file; Python bytecode
+     whose header names a source of the right size, the source in our layers or in the
+     digest-pinned base (read only when needed: a CPU engine check downloads the vLLM CPU base);
+     the bytecode itself is not compared; dpkg/apt/debconf records and install logs; account files
+     after `useradd`;
      removals the step's `rm` or `pip uninstall` asks for;
    - **differs**, **missing** or **unexplained**: the image fails, and each one is listed.
 
