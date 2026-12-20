@@ -45,6 +45,7 @@ function parts({ fail = {}, engine } = {}) {
     transcriptOf: async () => ({ lines: [...phala, { id: 'id-5', title: 'custody', status: 'skip' }, { id: 'id-6', title: 'channel', status: 'fail' }], composeHash: 'c1', verification: { workloadKeysetDigest: D('k') } }),
     checkChannel: async (o) => { calls.channel += 1; calls.channelCompose = o.acceptedComposeHashes; return { line: { id: 'id-6.mlkem', title: 'mlkem', status: fail.mlkem ? 'fail' : 'pass' }, evidence: {} }; },
     checkFreshGpu: async () => { calls.gpu += 1; return { id: 'gpu.fresh', title: 'gpu', status: fail.gpu ? 'fail' : 'pass' }; },
+    checkKeyCustody: async () => ({ id: 'id-5', title: 'custody', status: fail.custody ? 'fail' : 'pass', evidence: {} }),
     checkImage: async (o) => { calls.images.push(o); return { image: o.ref, status: fail.image ? 'fail' : 'pass', problems: [], layers: [] }; },
   };
 }
@@ -61,8 +62,8 @@ test('NOT VERIFIED when a Phala check fails, and nothing that leans on it passes
   assert.equal(p.calls.gpu, 0);
 });
 
-test('NOT VERIFIED when the ML-KEM channel, the fresh GPUs or an image fails', async () => {
-  for (const what of ['mlkem', 'gpu', 'image']) {
+test('NOT VERIFIED when the ML-KEM channel, the fresh GPUs, an image or key custody fails', async () => {
+  for (const what of ['mlkem', 'gpu', 'image', 'custody']) {
     const result = await run(parts({ fail: { [what]: true } }), { gpu: 'fresh' });
     assert.equal(result.verified, false, what);
   }
@@ -96,11 +97,11 @@ test('an engine the keyset names apart from the compose\'s is checked too', asyn
   assert.ok(p.calls.images.some((o) => o.ref === `ghcr.io/x/trishool-engine@${D('f')}`));
 });
 
-test('VERIFIED when everything passes; id-5 is shown as not checked and does not count', async () => {
+test('VERIFIED when everything passes; id-5 is ours (key custody), counted, in place of Phala\'s skip', async () => {
   const result = await run(parts(), { gpu: 'fresh' });
 
   assert.equal(result.verified, true);
-  assert.equal(result.lines.find((l) => l.id === 'id-5').status, 'skip');
+  assert.deepEqual(result.lines.filter((l) => l.id === 'id-5').map((l) => [l.status, l.by]), [['pass', 'trishool-verify']]);
   assert.ok(result.lines.some((l) => l.id === 'gpu.fresh'));
 });
 

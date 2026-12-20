@@ -1,14 +1,18 @@
 // trishool-verify's combined run against a gateway: one report for our own nonce, checked by
 // @phala/aci-verifier (id-1..id-5); our ML-KEM channel (id-6.mlkem); fresh GPU evidence when asked
-// (gpu.fresh); and every image the measured compose pins, against this repository. One verdict:
-// VERIFIED only if every check that ran passed. id-5 (key custody) is Phala's own "not checked"
-// and is shown, not counted. Nothing here stores prompt or answer text.
+// (gpu.fresh); every image the measured compose pins, against the miner repository; and key
+// custody (id-5: our KMS or a Phala KMS), in place of Phala's "not implemented". One verdict:
+// VERIFIED only if every check that ran passed. Nothing here stores prompt or answer text.
 
 import { randomBytes } from 'node:crypto';
 import { reportTranscript } from '@phala/aci-verifier';
 import { checkChannel as mlkemCheck } from './mlkem/check.mjs';
 import { checkFreshGpu as freshGpuCheck } from './gpu.mjs';
 import { checkImage as imageCheck } from './image/check.mjs';
+import { checkKeyCustody as custodyCheck } from './custody.mjs';
+
+// Our own dstack KMS for each gateway (GetMeta answers its root). Others: pass --kms-url.
+export const OWN_KMS = { 'https://api-dev.trishool.ai': ['https://kms-dev.trishool.ai:8000'] };
 
 const TIMEOUT_MS = 120_000;
 const PHALA_REQUIRED = ['id-1', 'id-2', 'id-3', 'id-4'];
@@ -31,6 +35,7 @@ export async function verifyBox(options) {
     checkChannel = mlkemCheck,
     checkFreshGpu = freshGpuCheck,
     checkImage = imageCheck,
+    checkKeyCustody = custodyCheck,
     imageOptions = {},
     log = () => {},
   } = options;
@@ -74,6 +79,7 @@ export async function verifyBox(options) {
   const transcript = await transcriptOf(report, nonce, { online: true, acceptedComposeHashes: accepted });
   result.compose_hash = transcript.composeHash ?? null;
   for (const l of transcript.lines) {
+    if (l.id === 'id-5') continue;
     if (l.id === 'id-6') {
       lines.push({ ...l, status: 'n/a', detail: '@phala/aci-verifier knows TLS and X25519 E2EE only; our channel is ML-KEM: see id-6.mlkem' });
     } else {
@@ -81,6 +87,17 @@ export async function verifyBox(options) {
     }
   }
   const phalaOk = PHALA_REQUIRED.every((id) => transcript.lines.some((l) => l.id === id && l.status === 'pass'));
+
+  // id-5: the key provider in RTMR3 (authentic once id-1 and id-4 pass) is a KMS we trust.
+  const ownKmsUrls = options.ownKmsUrls?.length ? options.ownKmsUrls : OWN_KMS[base] ?? [];
+  if (!phalaOk) {
+    lines.push({ id: 'id-5', title: 'private-key custody: the key provider measured into RTMR3 is our KMS or a Phala KMS', status: 'fail', detail: 'not checked: id-1..id-4 did not all pass', by: 'trishool-verify' });
+  } else {
+    log('custody: key providers');
+    const custody = await checkKeyCustody({ report, ownKmsUrls, acceptRoots: options.acceptKmsRoots ?? [], offline: options.kmsOffline ?? false, fetch });
+    lines.push({ ...custody, by: 'trishool-verify' });
+    result.custody_evidence = custody.evidence;
+  }
 
   // 2. Our ML-KEM channel: one sealed chat to the attested key (its own fresh report).
   if (saved) {

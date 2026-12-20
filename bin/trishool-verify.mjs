@@ -16,6 +16,7 @@ import { gitSource, githubSource } from '../src/image/source.mjs';
 
 const USAGE = `usage:
   trishool-verify <gateway-url> <model> --key-file <path> [--gpu fresh] [--accept-compose <hash>]…
+                  [--kms-url <our KMS>]… [--accept-kms-root <hex>]… [--kms-offline]
                   [--no-images] [--commit <sha>] [--repo <miner-clone>] [--python <path>] [--json <file|->]
   trishool-verify <gateway-url> <model> --report <saved-report.json> --nonce <hex it was fetched with> [same options]
   trishool-verify image <registry/repo@sha256:…> [--commit <sha>] [--build-arg K=V]… [--dockerfile <path>]
@@ -32,6 +33,9 @@ try {
       'accept-compose': { type: 'string', multiple: true, default: [] },
       gpu: { type: 'string' },
       'no-images': { type: 'boolean', default: false },
+      'kms-url': { type: 'string', multiple: true, default: [] },
+      'accept-kms-root': { type: 'string', multiple: true, default: [] },
+      'kms-offline': { type: 'boolean', default: false },
       commit: { type: 'string' },
       'build-arg': { type: 'string', multiple: true, default: [] },
       dockerfile: { type: 'string' },
@@ -89,6 +93,7 @@ if (positionals[0] === 'image') {
     savedReport: values.report ? JSON.parse(readFileSync(values.report, 'utf8')) : undefined,
     nonce: values.nonce,
     acceptedComposeHashes: values['accept-compose'].map((h) => h.toLowerCase().replace(/^0x/, '')),
+    ownKmsUrls: values['kms-url'], acceptKmsRoots: values['accept-kms-root'], kmsOffline: values['kms-offline'],
     gpu: values.gpu, images: !values['no-images'], commit: values.commit, imageOptions, log,
   });
   verified = result.verified;
@@ -98,7 +103,7 @@ if (positionals[0] === 'image') {
     for (const image of result.images) for (const p of image.problems) console.log(`     ! ${image.image.split('/').pop().slice(0, 40)}: ${p}`);
     for (const n of [...result.notes, ...result.images.flatMap((i) => i.notes ?? [])]) console.log(`     note: ${n}`);
     const what = result.saved_report ? (verified ? 'SAVED REPORT VERIFIED (the live channel check id-6.mlkem was not run)' : 'SAVED REPORT NOT VERIFIED') : verified ? 'VERIFIED' : 'NOT VERIFIED';
-    console.log(`VERDICT: ${what}; id-5 (key custody) is not checked by any tool yet`);
+    console.log(`VERDICT: ${what}`);
   }
 }
 if (values.json === '-') console.log(JSON.stringify(result, null, 2));

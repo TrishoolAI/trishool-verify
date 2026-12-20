@@ -10,7 +10,7 @@ service, the image registries, and this repository).
 | `id-2` | the keyset → digest → statement → `report_data`, recomputed for **our** nonce | `@phala/aci-verifier` |
 | `id-3` | the keyset has not expired | `@phala/aci-verifier` |
 | `id-4` | the running compose is measured into RTMR3 and is a release you accept | `@phala/aci-verifier` |
-| `id-5` | key custody: **not checked** by any tool yet (shown, not counted) | `@phala/aci-verifier` |
+| `id-5` | key custody: the key provider measured into RTMR3 (the `key-provider` event) is a KMS we trust: our own dstack KMS, or one on Phala's public KMS list. See [Key custody](#key-custody-id-5) | this tool |
 | `id-6` | Phala's channel check knows TLS and X25519 only: shown as `N/A` | `@phala/aci-verifier` |
 | `id-6.mlkem` | one real sealed chat to the attested ML-KEM-768 key: the box that answered opened it with that key, and its signed receipt binds this request and answer | this tool |
 | `gpu.fresh` | with `--gpu fresh`: NVIDIA signed the GPUs' evidence over a nonce derived from ours (NRAS v3, ES384 under NVIDIA's JWKS), and they are the same GPUs as the boot record measured into RTMR3: the UEIDs NVIDIA signed must equal the boot record's (shown as `same GPU as the boot record: PASS`; `--json` has both lists) | this tool |
@@ -35,6 +35,12 @@ node bin/trishool-verify.mjs https://api.trishool.ai <model> --key-file ~/trisho
 - `--gpu fresh`: also ask for fresh GPU evidence (rate-limited at 6 a minute per key).
 - `--no-images`: skip the image check (it downloads our layers: a few MB to ~20 MB per image).
 - `--json <file>` or `--json -`: the whole result as JSON: hashes and ids, never prompt or answer text.
+- `--kms-url <url>` (repeat): our dstack KMS to ask for its root key. Default: the KMS of the platform
+  you name (`https://kms-dev.trishool.ai:8000` for `api-dev`; none yet for others, so a box on our KMS
+  there shows `UNKNOWN` until you give `--kms-url` or `--accept-kms-root`).
+- `--accept-kms-root <hex>` (repeat): also trust this KMS root public key (SPKI DER, hex), like pap's
+  `--accept-dstack-kms-root-public-key`.
+- `--kms-offline`: fetch no KMS roots; trust only `--accept-kms-root`.
 - `--report <saved.json> --nonce <hex>`: check a report you saved earlier, with the nonce you asked it
   for. Everything but `id-6.mlkem` runs (it needs a box serving now); the verdict says so.
 
@@ -74,9 +80,29 @@ Run on 20 Dec 2026 against the dev and production images, every file was same or
 Two harmless leftovers are reported as notes: an empty `/tmp/uv-*.lock`, and bytecode the engine
 build's flag check leaves in `/tmp`.
 
+## Key custody (id-5)
+
+The box's keys come from a dstack KMS, and the box measures which one into RTMR3 (a `key-provider`
+event naming the KMS root public key). `id-5` passes only when that root is one we trust:
+
+- **our own dstack KMS**: its root from `GetMeta` on our KMS URL (`ca_pubkey`, which must equal the
+  key in its `ca_cert`; if we list more than one URL, they must all agree);
+- **Phala's KMS**: a `ca_pubkey` on https://cloud-api.phala.com/api/v1/kms;
+- **a root you pin** with `--accept-kms-root`.
+
+Both lists are fetched at run time. If a source cannot be read and the root is not in the others,
+the line fails as `UNKNOWN` and names the source: it never passes on a fetch failure. A root in none
+of them fails as `unknown KMS`. `id-5` runs only after `id-1`..`id-4` pass (that is what makes the
+event log trustworthy).
+
+Our KMS answers over RA-TLS, with its own CA, so `GetMeta` is read without a web certificate check.
+What it tells you is "the root our KMS reports now"; to rely on nothing online, pin the root with
+`--accept-kms-root` and `--kms-offline`.
+
 ## What it does not prove
 
-- **Key custody (`id-5`)** is not checked.
+- **Key custody (`id-5`)** shows which KMS holds the keys, not how that KMS guards them: that rests
+  on the KMS's own attestation, which this tool does not check.
 - **Third-party binaries** (vLLM's base, Python, Ubuntu packages, wheels) are checked to be the pinned
   upstream ones, not rebuilt from source.
 - **Bytecode and package-manager records** are explained by rule, not byte-compared.
