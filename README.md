@@ -1,0 +1,132 @@
+# trishool-verify
+
+Check a Trishool box yourself, in one verdict. Nothing to trust on our side but the code here and
+the public services it calls (Intel's PCCS through Phala's verifier, NVIDIA's attestation
+service, the image registries, and this repository).
+
+| Line | What it proves | By |
+|---|---|---|
+| `id-1` | the TDX quote verifies to Intel's root and binds `report_data` | `@phala/aci-verifier` |
+| `id-2` | the keyset → digest → statement → `report_data`, recomputed for **our** nonce | `@phala/aci-verifier` |
+| `id-3` | the keyset has not expired | `@phala/aci-verifier` |
+| `id-4` | the running compose is measured into RTMR3 and is a release you accept | `@phala/aci-verifier` |
+| `id-5` | key custody: the key provider measured into RTMR3 (the `key-provider` event) is a KMS we trust: our own dstack KMS, or one on Phala's public KMS list. See [Key custody](#key-custody-id-5) | this tool |
+| `id-6` | Phala's channel check knows TLS and X25519 only: shown as `N/A` | `@phala/aci-verifier` |
+| `id-6.mlkem` | one real sealed chat to the attested ML-KEM-768 key: the box that answered opened it with that key, and its signed receipt binds this request and answer | this tool |
+| `gpu.fresh` | with `--gpu fresh`: NVIDIA signed the GPUs' evidence over a nonce derived from ours (NRAS v3, ES384 under NVIDIA's JWKS), and they are the same GPUs as the boot record measured into RTMR3: the UEIDs NVIDIA signed must equal the boot record's (shown as `same GPU as the boot record: PASS`; `--json` has both lists). On a CPU box it is `N/A`, not a failure: only when the measured boot has no GPU record (no `gpu-attestation` event in RTMR3), the measured compose reserves no GPU, and the box offers no GPU evidence | this tool |
+| `image:<name>` | each image the measured compose pins (and the engine the keyset names) is what its Dockerfile builds at the commit: see below | this tool |
+
+`VERIFIED` only when every line that ran passed. Exit code 0 = verified, 1 = not, 2 = usage.
+
+## Run it
+
+Node 22.15 or later. For the engine image, also `python3` (it re-applies our vLLM patch).
+
+```bash
+git clone https://github.com/TrishoolAI/trishool-verify && cd trishool-verify
+npm ci
+node bin/trishool-verify.mjs https://api.trishool.ai <model> --key-file ~/trishool-key.txt --gpu fresh \
+  --accept-compose <compose hash you accept>
+```
+
+- `--key-file`: your API key, read from the file, never printed. One fresh nonce per run.
+- `--accept-compose <hash>` (repeat): the releases you accept. Without it, the approved hashes on the
+  platform's public list are used and the output says so: that trusts our list.
+- `--gpu fresh`: also ask for fresh GPU evidence (rate-limited at 6 a minute per key).
+- `--no-images`: skip the image check (it downloads our layers: a few MB to ~20 MB per image).
+- `--json <file>` or `--json -`: the whole result as JSON: hashes and ids, never prompt or answer text.
+- `--kms-url <url>` (repeat): our dstack KMS to ask for its root key. Default: the KMS of the platform
+  you name (`https://kms-dev.trishool.ai:8000` for `api-dev`; none yet for others, so a box on our KMS
+  there shows `UNKNOWN` until you give `--kms-url` or `--accept-kms-root`).
+- `--accept-kms-root <hex>` (repeat): also trust this KMS root public key (SPKI DER, hex), like pap's
+  `--accept-dstack-kms-root-public-key`.
+- `--kms-offline`: fetch no KMS roots; trust only `--accept-kms-root`.
+- `--report <saved.json> --nonce <hex>`: check a report you saved earlier, with the nonce you asked it
+  for. Everything but `id-6.mlkem` runs (it needs a box serving now); the verdict says so.
+
+Only one image:
+
+```bash
+node bin/trishool-verify.mjs image ghcr.io/trishoolai/trishool-engine@sha256:<digest> [--commit <sha>]
+```
+
+## The image check
+
+For each image, pinned by digest (every manifest and blob is checked against its digest):
+
+1. **Which commit.** The platform's build record if it has one; else the image's own
+   `org.opencontainers.image.revision` label; else a tag that names a commit (`d16-1f822ec`);
+   else `--commit`. The output says which. Label and tag are only hints: step 4 is the proof.
+2. **Base.** The image's first layers must be the pinned base image's layers, by diff id
+   (`vllm/vllm-openai@sha256:626d…` for the engine, `python:3.12-slim@sha256:4a68…` for the agent,
+   the engine image for training).
+3. **History and config.** Each of our layers lines up with the Dockerfile instruction that made it.
+   Environment, user, workdir, entrypoint, cmd, ports and labels are the base's plus what the
+   Dockerfile sets, nothing else (the two labels our build adds must name this commit and repo).
+4. **Every file in our layers**, one of:
+   - **same**: byte-equal (sha256) to the repo file the `COPY` names at that commit;
+     our own Python package in the agent's venv against `src/`; the vLLM file our patch changes,
+     re-made here: vLLM's file at the revision the pinned base names (vLLM's CPU image names none:
+     then the release tag of the version the build's own check requires, `--vllm-version`), with
+     `image/patch_hidden_states_cpu.py` from the commit run on it;
+   - **explained**, with the reason, for example: a third-party Python file matching its package's
+     `RECORD` (versions pinned in `uv.lock`; the wheel is not re-downloaded); a Debian/Ubuntu package
+     file matching dpkg's `md5sums` (package name and version are reported; how Ubuntu compiled it
+     cannot be checked), also under merged `/usr` (dpkg lists `/lib/x`, the layer holds `usr/lib/x`);
+     `update-alternatives` links its record in the layer names, to a package's file; Python bytecode
+     whose header names a source of the right size, the source in our layers or in the
+     digest-pinned base (read only when needed: a CPU engine check downloads the vLLM CPU base);
+     the bytecode itself is not compared; dpkg/apt/debconf records and install logs; account files
+     after `useradd`;
+     removals the step's `rm` or `pip uninstall` asks for;
+   - **differs**, **missing** or **unexplained**: the image fails, and each one is listed.
+
+Run on 20 Dec 2026 against the dev and production images, every file was same or explained.
+Two harmless leftovers are reported as notes: an empty `/tmp/uv-*.lock`, and bytecode the engine
+build's flag check leaves in `/tmp`.
+
+## Key custody (id-5)
+
+The box's keys come from a dstack KMS, and the box measures which one into RTMR3 (a `key-provider`
+event naming the KMS root public key). `id-5` passes only when that root is one we trust:
+
+- **our own dstack KMS**: its root from `GetMeta` on our KMS URL (`ca_pubkey`, which must equal the
+  key in its `ca_cert`; if we list more than one URL, they must all agree);
+- **Phala's KMS**: a `ca_pubkey` on https://cloud-api.phala.com/api/v1/kms;
+- **a root you pin** with `--accept-kms-root`.
+
+Both lists are fetched at run time. If a source cannot be read and the root is not in the others,
+the line fails as `UNKNOWN` and names the source: it never passes on a fetch failure. A root in none
+of them fails as `unknown KMS`. `id-5` runs only after `id-1`..`id-4` pass (that is what makes the
+event log trustworthy).
+
+Our KMS answers over RA-TLS, with its own CA, so `GetMeta` is read without a web certificate check.
+What it tells you is "the root our KMS reports now"; to rely on nothing online, pin the root with
+`--accept-kms-root` and `--kms-offline`.
+
+## What it does not prove
+
+- **Key custody (`id-5`)** shows which KMS holds the keys, not how that KMS guards them: that rests
+  on the KMS's own attestation, which this tool does not check.
+- **Third-party binaries** (vLLM's base, Python, Ubuntu packages, wheels) are checked to be the pinned
+  upstream ones, not rebuilt from source.
+- **Bytecode and package-manager records** are explained by rule, not byte-compared.
+- **Images**: a pass means the bytes match the commit's sources and Dockerfile. It does not rebuild
+  them; the website's "Rebuild it yourself" page covers that.
+
+## Where the repository files come from
+
+The images are built from the miner repository, so the image check reads its Dockerfiles and
+sources there: on GitHub (https://github.com/TrishoolAI/trishool-miner, public), or from a local
+clone with `--repo <dir>` (no network; `git fetch` first so the release commit is in it).
+
+## Tests
+
+```bash
+npm test
+```
+
+Everything outside (registries, NVIDIA, the gateway, GitHub) is faked; the live runs are in the
+pull request that added this tool. `test/fixtures/` holds copies of the miner repo's Dockerfiles and
+spec vectors, and GPU evidence saved from a dev H100 (public evidence, no prompt text). `@phala/aci-verifier` (Apache-2.0), `@noble/post-quantum` and
+`@noble/ciphers` (MIT) are its only dependencies.
