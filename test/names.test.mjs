@@ -12,8 +12,8 @@ test('every check id has its plain name', () => {
     ['Hardware', 'Fresh', 'Fresh', 'Private', 'Private', 'Keys', 'Code', 'Code', 'GPU', 'Rebuild', 'Rebuild', 'Proof'],
   );
   assert.deepEqual(
-    ['receipt.format', 'receipt.signature', 'receipt.key', 'receipt.release', 'receipt.weights', 'receipt.request', 'receipt.answer'].map(nameOf),
-    ['Signed', 'Signed', 'Signed', 'Code', 'Model', 'Your bytes', 'Your bytes'],
+    ['receipt.format', 'receipt.signature', 'receipt.key', 'receipt.release', 'receipt.weights', 'weights', 'receipt.request', 'receipt.answer'].map(nameOf),
+    ['Signed', 'Signed', 'Signed', 'Code', 'Model', 'Model', 'Your bytes', 'Your bytes'],
   );
 });
 

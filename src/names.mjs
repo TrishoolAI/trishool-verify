@@ -15,7 +15,7 @@ export const NAMES = [
   { name: 'Code', ids: ['id-4', 'release', 'receipt.release'], meaning: "the code that booted is measured into the quote and is a release on Trishool's published list" },
   { name: 'ZDR', ids: [], meaning: 'no request logging: rests on Code (no line of its own)' },
   { name: 'GPU', ids: ['gpu.fresh'], meaning: "NVIDIA signed a fresh report over our nonce for the same GPUs the box booted with" },
-  { name: 'Model', ids: ['receipt.weights'], meaning: "the weights hash is the published one for the model's release" },
+  { name: 'Model', ids: ['weights', 'receipt.weights'], meaning: "the weights hash in the proof is the published one for the model's release on this box's type" },
   { name: 'Rebuild', ids: ['images'], prefix: 'image:', meaning: "each image the box runs rebuilds from Trishool's public source" },
   { name: 'Your bytes', ids: ['receipt.request', 'receipt.answer'], meaning: 'the request and answer hashes in the receipt are yours' },
 ];
