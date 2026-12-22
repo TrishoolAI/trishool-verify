@@ -1,0 +1,392 @@
+{
+ "about": "A real dev receipt (api-dev.trishool.ai, 22 Dec 2026, a Phala H200 box) and the public records it names, trimmed to what trishool-verify receipt reads. All of it is served without a key.",
+ "receipt": {
+  "v": 2,
+  "box": {
+   "server_id": "01a29b2e-3d40-748a-94e9-e116580f8234",
+   "attestation_id": "06e4d2c07d1bd08194b68556a978264f1298bccf9caa7eba02ed0556e131e52b",
+   "box_release_id": "box-dev-phala-h200-d21-6067892"
+  },
+  "e2ee": {
+   "scheme": "mlkem768-hkdf-sha256-chacha20poly1305-gzip",
+   "e2ee_key_id": "mlkem768:8824915ee31e45f340f4cd73756d7193",
+   "kem_ct_sha256": "9569d4d320f7298ff91e2fec26b1d542f16e0abc513ed3ab1e3530ec6dd530dc",
+   "response_sealed": true,
+   "request_blob_sha256": "c966cf758c9f9a655a0b6c8565212e9414427a17380a37bedc11174d16ff7920",
+   "response_key_sha256": "26726946df119aaf9eb5a57c9f939a4391946077ed59984d3a5909bd4485e70f"
+  },
+  "kind": "trishool-receipt",
+  "cache": {
+   "scope": "account",
+   "salted": true
+  },
+  "model": "qwen2.5-0.5b-private-hf-8-dec-h2",
+  "times": {
+   "finished_at": 1797904083202,
+   "received_at": 1797904083174,
+   "first_token_at": 1797904083199
+  },
+  "usage": {
+   "cached_tokens": 0,
+   "prompt_tokens": 36,
+   "completion_tokens": 2
+  },
+  "caller": null,
+  "key_id": "ed25519:067c0f5fb7ff3fb186206cd23f66610f",
+  "method": "POST",
+  "served": {
+   "tee": "dstack-tdx+nvidia-cc",
+   "zdr": true,
+   "trust": "hardware",
+   "sealed": true
+  },
+  "status": 200,
+  "outcome": "completed",
+  "endpoint": "/v1/e2e/chat/completions",
+  "served_at": 1797904083202,
+  "signature": "Sz58kegG3qHNA9Y8onnU1jc4NxK17Vo6Lmtp7kh_UNHkB4RI47CbY92Uq_51adqXC3LeKSMgFUOZsy9DyixQAQ",
+  "receipt_id": "rcpt-06H9PVS8THYEDNTHNNNK3WSD0R",
+  "req_sha256": "1cbe9a5c151afe628f65cff5548e3f72ebd652302a8c4a51a99ce0e86812d2a2",
+  "request_id": "chatcmpl-01a29b6f28d176e6a2353bd9e446c5b6",
+  "session_id": "sha256:06e4d2c07d1bd08194b68556a978264f1298bccf9caa7eba02ed0556e131e52b",
+  "resp_sha256": "1b7d512902ff32bbb4f037addba55dc30e5f2345d65d124eef30fe843c229d33",
+  "weights_root": "d7231bcca70f014205616543e848adf6d610833075dc4a7499cf1d57c83e9e67",
+  "finish_reason": "stop",
+  "model_release_id": "01a29b56-7eb4-79cd-817d-de81832f4057",
+  "toploc_commitment": null,
+  "weights_manifest_hash": "sha256:7ebd7fe96c5dd406a6a487a0fea416190b6f43b3d89abef921a35405a16bb16d",
+  "workload_keyset_digest": null
+ },
+ "attestation": {
+  "attestation_id": "06e4d2c07d1bd08194b68556a978264f1298bccf9caa7eba02ed0556e131e52b",
+  "verdict": "pass",
+  "checked_at": "2026-12-22T01:43:12.308982Z",
+  "revoked_at": null,
+  "session_key_id": "ed25519:067c0f5fb7ff3fb186206cd23f66610f",
+  "keys": {
+   "receipt_signing_key_id": "ed25519:067c0f5fb7ff3fb186206cd23f66610f",
+   "e2e_key_sha256": "8824915ee31e45f340f4cd73756d719300844165b49950307a134d9719eb83d8",
+   "receipt_key_sha256": "42ce878a24d494961eedace1d8be87428e5170aad24e9a9937fd458ac6cc1231"
+  },
+  "model_release_id": "01a29b56-7eb4-79cd-817d-de81832f4057"
+ },
+ "evidence": {
+  "attestation_id": "06e4d2c07d1bd08194b68556a978264f1298bccf9caa7eba02ed0556e131e52b",
+  "session_key": "1sRZqCf3Q91b-env7rqit-xBeV4hJXy4t-VH79epC0s",
+  "nonce": "GIhZMW8QuTAJMhEUf_u6sYSoa_T1pFCD-cQMrmlJOvo",
+  "verdict": "pass",
+  "checked_at": "2026-12-22T01:43:12.308982+00:00",
+  "evidence": {
+   "cpu": {
+    "quote": "040002008100000000000000939a7233f79c4ca9940a0db3957f06073eeea0ce673bd084f26d3e8c7b4efa6b000000000b0104000000000000000000000000007bf063280e94fb051f5dd7b1fc59ce9aac42bb961df8d44b709c9b0ff87a7b4df648657ba6d1189589feab1d5a3c9a9d00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000e70206000000000083baf004a06c83f6371d4d9e19c8bb1ead734ba7696e56d6b52271011394a6f24efecc27af3b5c1da41594dbfa706e97036e2ebeb2bc1072ccb0be950fd9d028a36c4c1d37ac51d83035185698f8bfcd3e0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000006ffe4a2c12f07eccb857f70f370a5af848a7062905cd95adc43abb1f62c39e330aa3c8aeb8f162656c025f3f527600f121d36d7a206505748362d8d6621add7d1ffd286f9f0621a9186f78f4cf83d7534453349f8ba88e4855e43c083628c33ad234c5ee806a40c0290470f72eba805ef56d002a03b671b663370d9567a4fde7e0e9b16860a12bf4c5bbafa75f5a85a679c5f91d3bf490172867a558f0fa84a5ca2226c609c674a8ac1a4ed72947681c975c9cebb6ee5bed7d879a7fa8d1bad906e4d2c07d1bd08194b68556a978264f1298bccf9caa7eba02ed0556e131e52b0000000000000000000000000000000000000000000000000000000000000000cc10000021a54d7c92a0f408994c17ab31ea35bcb31af17de67f1a22d3fe28f092c7dd112960bb73afae94b2991665209537feaa802f0edc86c5b5752c489e1cb72f28f84538824718113bb7d9a07af58fe18bc9a0683f5948452a8f25692ebf6aea9d00bd4340d9b541b34eb4c62e9fbd8bd249ded6737b2560c9c5f0c0af2ce8f5d51e0600461000000404191b04ff0006000000000000000000000000000000000000000000000000000000000000000000000000000000001500000000000000e700000000000000e5a3a7b5d830c2953b98534c6c59a3a34fdc34e933f7f5898f0a85cf08846bca0000000000000000000000000000000000000000000000000000000000000000dc9e2a7c6f948f17474e34a7fc43ed030f7c1563f1babddf6340c82e0e54a8c5000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000020006000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008c9c46d784c3622eb270ba65a6ea0f1482e9178661a26696b14286f0598dc951000000000000000000000000000000000000000000000000000000000000000053dece0195c23310d9fcf07517d5f4baf65738ef841d6d05feea71d270dfe453399bfed6fd11e1d5ffe0f8b76189598bf254b752987db409a4e77113c65ee9172000000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f05005e0e00002d2d2d2d2d424547494e2043455254494649434154452d2d2d2d2d0a4d49494538544343424a65674177494241674956414f786656614e5443504146595757694361694a6e2b754268346e634d416f4743437147534d343942414d430a4d484178496a416742674e5642414d4d47556c756447567349464e4857434251513073675547786864475a76636d306751304578476a415942674e5642416f4d0a45556c756447567349454e76636e4276636d4630615739754d5251774567594456515148444174545957353059534244624746795954454c4d416b47413155450a4341774351304578437a414a42674e5642415954416c56544d423458445449324d44517a4d44417a4d546b304f466f5844544d7a4d44517a4d44417a4d546b300a4f466f77634445694d434147413155454177775a535735305a5777675530645949464244537942445a584a3061575a70593246305a5445614d426747413155450a43677752535735305a577767513239796347397959585270623234784644415342674e564241634d43314e68626e526849454e7359584a684d517377435159440a5651514944414a445154454c4d416b474131554542684d4356564d775754415442676371686b6a4f5051494242676771686b6a4f50514d4242774e43414153700a50474f61543378346d73426d644146596b45756747584d73317156627a57462b7574464f64727174686e3557626c4d3932623630514e383070477474334e76470a4c514f423039547952416e4452665a556871446e6f3449444444434341776777487759445652306a42426777466f41556c5739647a62306234656c4153636e550a3944504f4156634c336c5177617759445652306642475177596a42676f46366758495a616148523063484d364c79396863476b7564484a316333526c5a484e6c0a636e5a705932567a4c6d6c75644756734c6d4e766253397a5a3367765932567964476c6d61574e6864476c76626939324e4339775932746a636d772f593245390a6347786864475a76636d306d5a57356a62325270626d63395a4756794d42304741315564446751574242514743366873464c65573955594c716d7a6d546551430a6a43334d4f7a414f42674e56485138424166384542414d434273417744415944565230544151482f4241497741444343416a6b4743537147534962345451454e0a4151534341696f776767496d4d42344743697147534962345451454e41514545454869654a45684f714744394a6c694a61347054567945776767466a42676f710a686b69472b453042445145434d494942557a415142677371686b69472b45304244514543415149424244415142677371686b69472b45304244514543416749420a4244415142677371686b69472b4530424451454341774942416a415142677371686b69472b4530424451454342414942416a415142677371686b69472b4530420a44514543425149424244415142677371686b69472b45304244514543426749424154415142677371686b69472b453042445145434277494241444151426773710a686b69472b45304244514543434149424254415142677371686b69472b45304244514543435149424144415142677371686b69472b45304244514543436749420a4144415142677371686b69472b45304244514543437749424144415142677371686b69472b45304244514543444149424144415142677371686b69472b4530420a44514543445149424144415142677371686b69472b45304244514543446749424144415142677371686b69472b453042445145434477494241444151426773710a686b69472b45304244514543454149424144415142677371686b69472b45304244514543455149424454416642677371686b69472b45304244514543456751510a42415143416751424141554141414141414141414144415142676f71686b69472b45304244514544424149414144415542676f71686b69472b453042445145450a4241615177473841414141774477594b4b6f5a496876684e4151304242516f424154416542676f71686b69472b45304244514547424244697057454b643064670a5030652f6e524b504f6c4a394d45514743697147534962345451454e415163774e6a415142677371686b69472b45304244514548415145422f7a4151426773710a686b69472b45304244514548416745422f7a415142677371686b69472b45304244514548417745422f7a414b42676771686b6a4f5051514441674e49414442460a416945412f304a62777575354b66477450382b4b79307a3543363836383464643432364b52544a4d3835356a6c4d4143494238687739654c76314e4e453961320a6d6c35386671596462654852416d304f6964724f3679704d476d4f730a2d2d2d2d2d454e442043455254494649434154452d2d2d2d2d0a2d2d2d2d2d424547494e2043455254494649434154452d2d2d2d2d0a4d4949436c6a4343416a32674177494241674956414a567658633239472b487051456e4a3150517a7a674658433935554d416f4743437147534d343942414d430a4d476778476a415942674e5642414d4d45556c756447567349464e48574342536232393049454e424d526f77474159445651514b4442464a626e526c624342440a62334a7762334a6864476c76626a45554d424947413155454277774c553246756447456751327868636d4578437a414a42674e564241674d416b4e424d5173770a435159445651514745774a56557a4165467730784f4441314d6a45784d4455774d5442614677307a4d7a41314d6a45784d4455774d5442614d484178496a41670a42674e5642414d4d47556c756447567349464e4857434251513073675547786864475a76636d306751304578476a415942674e5642416f4d45556c75644756730a49454e76636e4276636d4630615739754d5251774567594456515148444174545957353059534244624746795954454c4d416b474131554543417743513045780a437a414a42674e5642415954416c56544d466b77457759484b6f5a497a6a3043415159494b6f5a497a6a304441516344516741454e53422f377432316c58534f0a3243757a7078773734654a423732457944476757357258437478327456544c7136684b6b367a2b5569525a436e71523770734f766771466553786c6d546c4a6c0a65546d693257597a33714f42757a43427544416642674e5648534d4547444157674251695a517a575770303069664f44744a5653763141624f536347724442530a42674e5648523845537a424a4d45656752614244686b466f64485277637a6f764c324e6c636e52705a6d6c6a5958526c63793530636e567a6447566b633256790a646d6c6a5a584d75615735305a577775593239744c306c756447567355306459556d397664454e424c6d526c636a416442674e5648513445466751556c5739640a7a62306234656c4153636e553944504f4156634c336c517744675944565230504151482f42415144416745474d42494741315564457745422f7751494d4159420a4166384341514177436759494b6f5a497a6a30454177494452774177524149675873566b6930772b6936565947573355462f32327561586530594a446a3155650a6e412b546a44316169356343494359623153416d4435786b66545670766f34556f79695359787244574c6d5552344349394e4b7966504e2b0a2d2d2d2d2d454e442043455254494649434154452d2d2d2d2d0a2d2d2d2d2d424547494e2043455254494649434154452d2d2d2d2d0a4d4949436a7a4343416a53674177494241674955496d554d316c71644e496e7a6737535655723951477a6b6e42717777436759494b6f5a497a6a3045417749770a614445614d4267474131554541777752535735305a5777675530645949464a766233516751304578476a415942674e5642416f4d45556c756447567349454e760a636e4276636d4630615739754d5251774567594456515148444174545957353059534244624746795954454c4d416b47413155454341774351304578437a414a0a42674e5642415954416c56544d423458445445344d4455794d5445774e4455784d466f58445451354d54497a4d54497a4e546b314f566f77614445614d4267470a4131554541777752535735305a5777675530645949464a766233516751304578476a415942674e5642416f4d45556c756447567349454e76636e4276636d46300a615739754d5251774567594456515148444174545957353059534244624746795954454c4d416b47413155454341774351304578437a414a42674e56424159540a416c56544d466b77457759484b6f5a497a6a3043415159494b6f5a497a6a3044415163445167414543366e45774d4449595a4f6a2f69505773437a61454b69370a314f694f534c52466857476a626e42564a66566e6b59347533496a6b4459594c304d784f346d717379596a6c42616c54565978465032734a424b357a6c4b4f420a757a43427544416642674e5648534d4547444157674251695a517a575770303069664f44744a5653763141624f5363477244425342674e5648523845537a424a0a4d45656752614244686b466f64485277637a6f764c324e6c636e52705a6d6c6a5958526c63793530636e567a6447566b63325679646d6c6a5a584d75615735300a5a577775593239744c306c756447567355306459556d397664454e424c6d526c636a416442674e564851344546675155496d554d316c71644e496e7a673753560a55723951477a6b6e4271777744675944565230504151482f42415144416745474d42494741315564457745422f7751494d4159424166384341514577436759490a4b6f5a497a6a3045417749445351417752674968414f572f35516b522b533943695344634e6f6f774c7550524c735747662f59693747535839344267775477670a41694541344a306c72486f4d732b586f356f2f7358364f39515778485241765a55474f6452513763767152586171493d0a2d2d2d2d2d454e442043455254494649434154452d2d2d2d2d0a0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+    "event_log": [
+     {
+      "imr": 0,
+      "event": "",
+      "digest": "09abe9c7656a145f4836445d09a426176e96f55a1da01ca06657b14cb9dfcd9f1104f07bf333a2aa2166fa6713217430",
+      "event_type": 2147483659,
+      "event_payload": "095464785461626c65000100000000000000af96bb93f2b9b84e9462e0ba745642360090800000000000"
+     },
+     {
+      "imr": 0,
+      "event": "",
+      "digest": "344bc51c980ba621aaa00da3ed7436f7d6e549197dfe699515dfa2c6583d95e6412af21c097d473155875ffd561d6790",
+      "event_type": 2147483658,
+      "event_payload": "2946762858585858585858582d585858582d585858582d585858582d58585858585858585858585829000000c0ff000000000040080000000000"
+     },
+     {
+      "imr": 0,
+      "event": "",
+      "digest": "9dc3a1f80bcec915391dcda5ffbb15e7419f77eab462bbf72b42166fb70d50325e37b36f93537a863769bcf9bedae6fb",
+      "event_type": 2147483649,
+      "event_payload": "61dfe48bca93d211aa0d00e098032b8c0a00000000000000000000000000000053006500630075007200650042006f006f007400"
+     },
+     {
+      "imr": 0,
+      "event": "",
+      "digest": "6f2e3cbc14f9def86980f5f66fd85e99d63e69a73014ed8a5633ce56eca5b64b692108c56110e22acadcef58c3250f1b",
+      "event_type": 2147483649,
+      "event_payload": "61dfe48bca93d211aa0d00e098032b8c0200000000000000000000000000000050004b00"
+     },
+     {
+      "imr": 0,
+      "event": "",
+      "digest": "d607c0efb41c0d757d69bca0615c3a9ac0b1db06c557d992e906c6b7dee40e0e031640c7bfd7bcd35844ef9edeadc6f9",
+      "event_type": 2147483649,
+      "event_payload": "61dfe48bca93d211aa0d00e098032b8c030000000000000000000000000000004b0045004b00"
+     },
+     {
+      "imr": 0,
+      "event": "",
+      "digest": "08a74f8963b337acb6c93682f934496373679dd26af1089cb4eaf0c30cf260a12e814856385ab8843e56a9acea19e127",
+      "event_type": 2147483649,
+      "event_payload": "cbb219d73a3d9645a3bcdad00e67656f0200000000000000000000000000000064006200"
+     },
+     {
+      "imr": 0,
+      "event": "",
+      "digest": "18cc6e01f0c6ea99aa23f8a280423e94ad81d96d0aeb5180504fc0f7a40cb3619dd39bd6a95ec1680a86ed6ab0f9828d",
+      "event_type": 2147483649,
+      "event_payload": "cbb219d73a3d9645a3bcdad00e67656f03000000000000000000000000000000640062007800"
+     },
+     {
+      "imr": 0,
+      "event": "",
+      "digest": "394341b7182cd227c5c6b07ef8000cdfd86136c4292b8e576573ad7ed9ae41019f5818b4b971c9effc60e1ad9f1289f0",
+      "event_type": 4,
+      "event_payload": "00000000"
+     },
+     {
+      "imr": 0,
+      "event": "acpi-loader",
+      "digest": "9780b5b4fa7424d321dc913ab5ad99f1f57c808fcacec09fe517b098aba89e60b8f568e475fe8b688b4b7ac71794ad9d",
+      "event_type": 10,
+      "event_payload": "414350492044415441"
+     },
+     {
+      "imr": 0,
+      "event": "acpi-rsdp",
+      "digest": "6e8b7dbc4fb706be7247233646229f12e762a3a935640b2e49a4ee7c90237380cc9628f682ac052849e620ff5da5812f",
+      "event_type": 10,
+      "event_payload": "414350492044415441"
+     },
+     {
+      "imr": 0,
+      "event": "acpi-tables",
+      "digest": "43393f9c7dad8f8cf823233859adccdb13bd971e8b6b42425308ec18a5591ba512f0abbb6af0b9c110367689a1f29035",
+      "event_type": 10,
+      "event_payload": "414350492044415441"
+     },
+     {
+      "imr": 1,
+      "event": "",
+      "digest": "370e3aa11bbf9c949b8c63a35883d680c6525f0c5a97cfad38453d2cfae3e2001b587519cd505d3428c14db8711d0584",
+      "event_type": 2147483651,
+      "event_payload": "18d07c7a000000000042d0000000000000000000000000002a000000000000000403140072f728144ab61e44b8c39ebdd7f893c7040412006b00650072006e0065006c0000007fff0400"
+     },
+     {
+      "imr": 0,
+      "event": "",
+      "digest": "1dd6f7b457ad880d840d41c961283bab688e94e4b59359ea45686581e90feccea3c624b1226113f824f315eb60ae0a7c",
+      "event_type": 2147483650,
+      "event_payload": "61dfe48bca93d211aa0d00e098032b8c0900000000000000020000000000000042006f006f0074004f0072006400650072000000"
+     },
+     {
+      "imr": 0,
+      "event": "",
+      "digest": "23ada07f5261f12f34a0bd8e46760962d6b4d576a416f1fea1c64bc656b1d28eacf7047ae6e967c58fd2a98bfa74c298",
+      "event_type": 2147483650,
+      "event_payload": "61dfe48bca93d211aa0d00e098032b8c08000000000000003e0000000000000042006f006f0074003000300030003000090100002c0055006900410070007000000004071400c9bdb87cebf8344faaea3ee4af6516a10406140021aa2c4614760345836e8ab6f46623317fff0400"
+     },
+     {
+      "imr": 1,
+      "event": "",
+      "digest": "77a0dab2312b4e1e57a84d865a21e5b2ee8d677a21012ada819d0a98988078d3d740f6346bfe0abaa938ca20439a8d71",
+      "event_type": 2147483655,
+      "event_payload": "43616c6c696e6720454649204170706c69636174696f6e2066726f6d20426f6f74204f7074696f6e"
+     },
+     {
+      "imr": 1,
+      "event": "",
+      "digest": "394341b7182cd227c5c6b07ef8000cdfd86136c4292b8e576573ad7ed9ae41019f5818b4b971c9effc60e1ad9f1289f0",
+      "event_type": 4,
+      "event_payload": "00000000"
+     },
+     {
+      "imr": 2,
+      "event": "",
+      "digest": "564a45a3ce711a0f8011d0ec9faf1cbd780bd1e9e3a87029070a9b2ea96f4a199e2c60b7fde583e91469347b828a72c8",
+      "event_type": 6,
+      "event_payload": "ed223b8f1a0000004c4f414445445f494d4147453a3a4c6f61644f7074696f6e7300"
+     },
+     {
+      "imr": 2,
+      "event": "",
+      "digest": "04c790c34163f3501ebdeef556ba42cf1ce81b23db74603828a841b2251518f9316aa2deb018de627c85492064c46787",
+      "event_type": 6,
+      "event_payload": "ec223b8f0d0000004c696e757820696e6974726400"
+     },
+     {
+      "imr": 1,
+      "event": "",
+      "digest": "214b0bef1379756011344877743fdc2a5382bac6e70362d624ccf3f654407c1b4badf7d8f9295dd3dabdef65b27677e0",
+      "event_type": 2147483655,
+      "event_payload": "4578697420426f6f7420536572766963657320496e766f636174696f6e"
+     },
+     {
+      "imr": 1,
+      "event": "",
+      "digest": "0a2e01c85deae718a530ad8c6d20a84009babe6c8989269e950d8cf440c6e997695e64d455c4174a652cd080f6230b74",
+      "event_type": 2147483655,
+      "event_payload": "4578697420426f6f742053657276696365732052657475726e656420776974682053756363657373"
+     },
+     {
+      "imr": 3,
+      "event": "system-preparing",
+      "digest": "f9974020ef507068183313d0ca808e0d1ca9b2d1ad0c61f5784e7157c362c06536f5ddacdad4451693f48fcc72fff624",
+      "event_type": 134217729,
+      "event_payload": ""
+     },
+     {
+      "imr": 3,
+      "event": "app-id",
+      "digest": "03f01395ccccae00fb55da2f362e352499e8bbcf4b994a537bec5309737807c1e5f768495c07515b8ba7117006004319",
+      "event_type": 134217729,
+      "event_payload": "89776efe1d2783ff765fce6e4f77cf9ffd7f53a2"
+     },
+     {
+      "imr": 3,
+      "event": "compose-hash",
+      "digest": "958ae5846ab18440517b72a3d374fbc207f336bbc931d0eb9a07e7249cc7d7ef0cdf818fca9a96c8034b36a94fc4907b",
+      "event_type": 134217729,
+      "event_payload": "a2746a026ec4e5c3c775113cb8d02c0d6bdd0177aa63632fb008a1825d7dbe70"
+     },
+     {
+      "imr": 3,
+      "event": "gpu-policy-hash",
+      "digest": "aa25b837d81098d56e726cdfd4664eae9a1269362479753d04bdfd239a45388a056f245841910931ea09ff8278b9d482",
+      "event_type": 134217729,
+      "event_payload": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+     },
+     {
+      "imr": 3,
+      "event": "instance-id",
+      "digest": "cf90580224f62dddd93fea6a9e0992ae4da09dc5f485be4464aa0edd7902f35f2457c84967abec2004551a236ac17155",
+      "event_type": 134217729,
+      "event_payload": "c7fa0256172a9b9d320636ae216ffb6603a4cd6e"
+     },
+     {
+      "imr": 3,
+      "event": "boot-mr-done",
+      "digest": "98bd7e6bd3952720b65027fd494834045d06b4a714bf737a06b874638b3ea00ff402f7f583e3e3b05e921c8570433ac6",
+      "event_type": 134217729,
+      "event_payload": ""
+     },
+     {
+      "imr": 3,
+      "event": "os-image-hash",
+      "digest": "48a59e8f14f14fd48863d0225805bbf7956f078c7ebab069aa35bca620080aa67445f93a6bd635933e470e13507f65e1",
+      "event_type": 134217729,
+      "event_payload": "e6cd2f2dad00b90830f6e4b647d98056e580590adbf70b3449830c6e69de7ca5"
+     },
+     {
+      "imr": 3,
+      "event": "gpu-attestation",
+      "digest": "ca21bc0392b55376ac237b75588d85f7d228b7d77aa6b4fe411f42680805b51f01f2e63872052410c73e4d281a8e1ed9",
+      "event_type": 134217729,
+      "event_payload": "7b2276657273696f6e223a332c2270726f7669646572223a226e7669646961222c2264657669636573223a312c2263635f6d6f6465223a226f6e222c22646576746f6f6c73223a66616c73652c2264626773746174223a2264697361626c6564222c22736563626f6f74223a747275652c2265766964656e63655f736861323536223a2238626161643831626430623138633235353532643933326631613162353263363365663464613839636361666137313264373238346462613733343932356636227d"
+     },
+     {
+      "imr": 3,
+      "event": "key-provider",
+      "digest": "1de9cfa982eab350c1c6719fed6f35f9be554d202c26d354e498b0b9e6ad2e6e1e02df3abfa85bd8113c9ea219c16deb",
+      "event_type": 134217729,
+      "event_payload": "7b226e616d65223a226b6d73222c226964223a223330353933303133303630373261383634386365336430323031303630383261383634386365336430333031303730333432303030346538653332356134373762306266323238303064633932376134366336383633383933386432383366653733643166393032386565616337303238313933663334373031323231393338373566353938623761646463353033653533343731326162343337623431323037373662626163333264646638383937663834346565227d"
+     },
+     {
+      "imr": 3,
+      "event": "app-epoch",
+      "digest": "5034da6a8893b1d1ffb1ef187c44ade3a278f676e8dd7d07dcd459de9b603e1edeb0a862eeeb71f6fb997dbe01025a4a",
+      "event_type": 134217729,
+      "event_payload": "00000000"
+     },
+     {
+      "imr": 3,
+      "event": "storage-fs",
+      "digest": "ba51104636900268b0e059fa3d266419d079d1e94aea26fb9fcbb8d764bf4c89a67ac271b8a0d1a3989945132a111fc7",
+      "event_type": 134217729,
+      "event_payload": "7a6673"
+     },
+     {
+      "imr": 3,
+      "event": "storage-encrypted",
+      "digest": "3b1e7da22d75034156e6e6b01e33651b3cbd38ed875ab01da05f033e0b4b043004c0b6692abbef7e2dc366fffb0e5e5e",
+      "event_type": 134217729,
+      "event_payload": "31"
+     },
+     {
+      "imr": 3,
+      "event": "system-ready",
+      "digest": "1a76b2a80a0be71eae59f80945d876351a7a3fb8e9fd1ff1cede5734aa84ea11fd72b4edfbb6f04e5a85edd114c751bd",
+      "event_type": 134217729,
+      "event_payload": ""
+     }
+    ],
+    "raw": {
+     "platform_kind": "tdx"
+    }
+   },
+   "engine": {
+    "digest": "sha256:ef4e9720cb1cad2bd1ee1bc2239b5fecfc5d196bf2f45b9407246f506feca19c",
+    "release_id": "compose"
+   },
+   "app_compose": "{\"allowed_envs\":[\"TRISHOOL_MINER_KEY\"],\"docker_compose_file\":\"\\\"services\\\":\\n  \\\"trishool-agent\\\":\\n    \\\"image\\\": \\\"us-central1-docker.pkg.dev/trishool-subnet/trishool-subnet-dev/trishool-agent@sha256:88f2c57b183659bf5c10dd48916d1485c1dcf66a26f14730869322b8fd70495f\\\"\\n    \\\"restart\\\": \\\"always\\\"\\n    \\\"read_only\\\": true\\n    \\\"tmpfs\\\":\\n      - \\\"/tmp\\\"\\n    \\\"cap_drop\\\":\\n      - \\\"ALL\\\"\\n    \\\"security_opt\\\":\\n      - \\\"no-new-privileges:true\\\"\\n    \\\"ulimits\\\":\\n      \\\"core\\\": 0\\n    \\\"environment\\\":\\n      \\\"TRISHOOL_LINE_URL\\\": \\\"wss://api-dev.trishool.ai/v1/box/connect\\\"\\n      \\\"TRISHOOL_LINE_BACKUP_URL\\\": \\\"\\\"\\n      \\\"TRISHOOL_CONTROL_PUBKEY\\\": \\\"lEmFko7NrRjTz_mlsUnue7OCOkaSyJBI5GZ1MsFqbkw\\\"\\n      \\\"TRISHOOL_SSH_CA_PUBKEYS\\\": \\\"\\\"\\n      \\\"TRISHOOL_BOX_RELEASE_ID\\\": \\\"box-dev-phala-h200-d21-6067892\\\"\\n      \\\"TRISHOOL_ALLOW_INSECURE_LINE\\\": \\\"false\\\"\\n      \\\"TRISHOOL_TEE_MODE\\\": \\\"dstack\\\"\\n      \\\"TRISHOOL_DATA_DIR\\\": \\\"/data\\\"\\n      \\\"TRISHOOL_DSTACK_SOCKET\\\": \\\"/var/run/dstack.sock\\\"\\n      \\\"TRISHOOL_ENGINE_URL\\\": \\\"http://engine:8000\\\"\\n      \\\"TRISHOOL_MINER_KEY\\\": \\\"${TRISHOOL_MINER_KEY}\\\"\\n      \\\"TRISHOOL_LAUNCHER_URL\\\": \\\"http://launcher:8080\\\"\\n      \\\"TRISHOOL_TRAINING_SSHD\\\": \\\"training:2222\\\"\\n      \\\"TRISHOOL_WARM_UP_FIRST_TRY_S\\\": \\\"900\\\"\\n      \\\"TRISHOOL_ENGINE_NO_PROGRESS_S\\\": \\\"1800\\\"\\n      \\\"TRISHOOL_CONFIDENTIAL\\\": \\\"true\\\"\\n    \\\"volumes\\\":\\n      - \\\"trishool-data:/data\\\"\\n      - \\\"/var/run/dstack.sock:/var/run/dstack.sock\\\"\\n      - \\\"training-access:/run/trishool-training\\\"\\n      - \\\"training-sshd-log:/run/trishool-training-log:ro\\\"\\n    \\\"networks\\\":\\n      - \\\"egress\\\"\\n      - \\\"box\\\"\\n      - \\\"launcher_net\\\"\\n      - \\\"training_net\\\"\\n    \\\"logging\\\":\\n      \\\"driver\\\": \\\"json-file\\\"\\n      \\\"options\\\":\\n        \\\"max-size\\\": \\\"10m\\\"\\n        \\\"max-file\\\": \\\"2\\\"\\n    \\\"stop_grace_period\\\": \\\"30s\\\"\\n    \\\"depends_on\\\":\\n      \\\"data-init\\\":\\n        \\\"condition\\\": \\\"service_completed_successfully\\\"\\n      \\\"engine\\\":\\n        \\\"condition\\\": \\\"service_started\\\"\\n    \\\"deploy\\\":\\n      \\\"resources\\\":\\n        \\\"reservations\\\":\\n          \\\"devices\\\":\\n            - \\\"driver\\\": \\\"nvidia\\\"\\n              \\\"count\\\": \\\"all\\\"\\n              \\\"capabilities\\\":\\n                - \\\"gpu\\\"\\n                - \\\"utility\\\"\\n  \\\"engine\\\":\\n    \\\"image\\\": \\\"ghcr.io/trishoolai/trishool-engine@sha256:ef4e9720cb1cad2bd1ee1bc2239b5fecfc5d196bf2f45b9407246f506feca19c\\\"\\n    \\\"restart\\\": \\\"always\\\"\\n    \\\"tmpfs\\\":\\n      - \\\"/tmp\\\"\\n    \\\"security_opt\\\":\\n      - \\\"no-new-privileges:true\\\"\\n    \\\"ulimits\\\":\\n      \\\"core\\\": 0\\n    \\\"environment\\\":\\n      \\\"TRISHOOL_DATA_DIR\\\": \\\"/data\\\"\\n      \\\"TRISHOOL_ENGINE_HEALTH_URL\\\": \\\"http://127.0.0.1:8000/health\\\"\\n      \\\"TRISHOOL_ENGINE_LOG\\\": \\\"memory\\\"\\n    \\\"volumes\\\":\\n      - \\\"trishool-data:/data\\\"\\n      - \\\"type\\\": \\\"volume\\\"\\n        \\\"source\\\": \\\"trishool-data\\\"\\n        \\\"target\\\": \\\"/weights\\\"\\n        \\\"read_only\\\": true\\n        \\\"volume\\\":\\n          \\\"subpath\\\": \\\"models\\\"\\n    \\\"networks\\\":\\n      - \\\"box\\\"\\n    \\\"shm_size\\\": \\\"16gb\\\"\\n    \\\"logging\\\":\\n      \\\"driver\\\": \\\"json-file\\\"\\n      \\\"options\\\":\\n        \\\"max-size\\\": \\\"10m\\\"\\n        \\\"max-file\\\": \\\"2\\\"\\n    \\\"deploy\\\":\\n      \\\"resources\\\":\\n        \\\"reservations\\\":\\n          \\\"devices\\\":\\n            - \\\"driver\\\": \\\"nvidia\\\"\\n              \\\"count\\\": \\\"all\\\"\\n              \\\"capabilities\\\":\\n                - \\\"gpu\\\"\\n                - \\\"compute\\\"\\n                - \\\"utility\\\"\\n    \\\"cap_add\\\":\\n      - \\\"SYSLOG\\\"\\n    \\\"devices\\\":\\n      - \\\"/dev/kmsg:/dev/kmsg:r\\\"\\n    \\\"depends_on\\\":\\n      \\\"data-init\\\":\\n        \\\"condition\\\": \\\"service_completed_successfully\\\"\\n  \\\"launcher\\\":\\n    \\\"image\\\": \\\"us-central1-docker.pkg.dev/trishool-subnet/trishool-subnet-dev/trishool-agent@sha256:88f2c57b183659bf5c10dd48916d1485c1dcf66a26f14730869322b8fd70495f\\\"\\n    \\\"user\\\": \\\"0:0\\\"\\n    \\\"entrypoint\\\":\\n      - \\\"python\\\"\\n      - \\\"-m\\\"\\n      - \\\"trishool_miner.launcher\\\"\\n    \\\"restart\\\": \\\"always\\\"\\n    \\\"ulimits\\\":\\n      \\\"core\\\": 0\\n    \\\"environment\\\":\\n      \\\"TRISHOOL_LAUNCHER_ORDER_PUBKEY\\\": \\\"pmGvfDpkRpOavi7vk6R4DIIm1-7GBWTqeua_BIaz3_0\\\"\\n    \\\"volumes\\\":\\n      - \\\"/var/run/docker.sock:/var/run/docker.sock\\\"\\n    \\\"networks\\\":\\n      - \\\"launcher_net\\\"\\n    \\\"logging\\\":\\n      \\\"driver\\\": \\\"json-file\\\"\\n      \\\"options\\\":\\n        \\\"max-size\\\": \\\"10m\\\"\\n        \\\"max-file\\\": \\\"2\\\"\\n    \\\"read_only\\\": true\\n    \\\"tmpfs\\\": []\\n    \\\"cap_drop\\\":\\n      - \\\"ALL\\\"\\n    \\\"security_opt\\\":\\n      - \\\"no-new-privileges:true\\\"\\n  \\\"training\\\":\\n    \\\"image\\\": \\\"us-central1-docker.pkg.dev/trishool-subnet/trishool-subnet-dev/trishool-training@sha256:1772d01d3837effea64d04e49543282b59cf14155aa542d858d752747ea5bb88\\\"\\n    \\\"user\\\": \\\"20001:20001\\\"\\n    \\\"init\\\": true\\n    \\\"restart\\\": \\\"always\\\"\\n    \\\"tmpfs\\\":\\n      - \\\"/tmp:mode=1777\\\"\\n    \\\"ulimits\\\":\\n      \\\"core\\\": 0\\n    \\\"volumes\\\":\\n      - \\\"training-scratch:/scratch\\\"\\n      - \\\"training-access:/run/trishool-training:ro\\\"\\n      - \\\"training-sshd-log:/run/trishool-training-log\\\"\\n    \\\"networks\\\":\\n      - \\\"training_net\\\"\\n      - \\\"training_egress\\\"\\n    \\\"shm_size\\\": \\\"1gb\\\"\\n    \\\"logging\\\":\\n      \\\"driver\\\": \\\"json-file\\\"\\n      \\\"options\\\":\\n        \\\"max-size\\\": \\\"10m\\\"\\n        \\\"max-file\\\": \\\"2\\\"\\n    \\\"deploy\\\":\\n      \\\"resources\\\":\\n        \\\"reservations\\\":\\n          \\\"devices\\\":\\n            - \\\"driver\\\": \\\"nvidia\\\"\\n              \\\"count\\\": \\\"all\\\"\\n              \\\"capabilities\\\":\\n                - \\\"gpu\\\"\\n                - \\\"compute\\\"\\n                - \\\"utility\\\"\\n    \\\"read_only\\\": true\\n    \\\"cap_drop\\\":\\n      - \\\"ALL\\\"\\n    \\\"security_opt\\\":\\n      - \\\"no-new-privileges:true\\\"\\n  \\\"data-init\\\":\\n    \\\"image\\\": \\\"us-central1-docker.pkg.dev/trishool-subnet/trishool-subnet-dev/trishool-agent@sha256:88f2c57b183659bf5c10dd48916d1485c1dcf66a26f14730869322b8fd70495f\\\"\\n    \\\"user\\\": \\\"0:0\\\"\\n    \\\"entrypoint\\\":\\n      - \\\"/bin/sh\\\"\\n      - \\\"-c\\\"\\n      - \\\"mkdir -p /data/models && chown 10001:10001 /data /data/models\\\"\\n    \\\"restart\\\": \\\"no\\\"\\n    \\\"network_mode\\\": \\\"none\\\"\\n    \\\"read_only\\\": true\\n    \\\"cap_drop\\\":\\n      - \\\"ALL\\\"\\n    \\\"cap_add\\\":\\n      - \\\"CHOWN\\\"\\n      - \\\"DAC_OVERRIDE\\\"\\n    \\\"security_opt\\\":\\n      - \\\"no-new-privileges:true\\\"\\n    \\\"volumes\\\":\\n      - \\\"trishool-data:/data\\\"\\n\\\"networks\\\":\\n  \\\"egress\\\":\\n    \\\"driver\\\": \\\"bridge\\\"\\n  \\\"box\\\":\\n    \\\"driver\\\": \\\"bridge\\\"\\n    \\\"internal\\\": true\\n  \\\"launcher_net\\\":\\n    \\\"driver\\\": \\\"bridge\\\"\\n    \\\"internal\\\": true\\n  \\\"training_net\\\":\\n    \\\"driver\\\": \\\"bridge\\\"\\n    \\\"internal\\\": true\\n  \\\"training_egress\\\":\\n    \\\"driver\\\": \\\"bridge\\\"\\n\\\"volumes\\\":\\n  \\\"trishool-data\\\": {}\\n  \\\"training-scratch\\\": {}\\n  \\\"training-access\\\":\\n    \\\"driver\\\": \\\"local\\\"\\n    \\\"driver_opts\\\":\\n      \\\"type\\\": \\\"tmpfs\\\"\\n      \\\"device\\\": \\\"tmpfs\\\"\\n      \\\"o\\\": \\\"size=1m,uid=10001,gid=10001,mode=0755\\\"\\n  \\\"training-sshd-log\\\":\\n    \\\"driver\\\": \\\"local\\\"\\n    \\\"driver_opts\\\":\\n      \\\"type\\\": \\\"tmpfs\\\"\\n      \\\"device\\\": \\\"tmpfs\\\"\\n      \\\"o\\\": \\\"size=16m,uid=20001,gid=20001,mode=0755\\\"\\n\",\"features\":[\"kms\",\"tproxy-net\"],\"gateway_enabled\":true,\"init_script\":[],\"key_provider\":\"kms\",\"key_provider_id\":\"3059301306072a8648ce3d020106082a8648ce3d03010703420004e8e325a477b0bf22800dc927a46c68638938d283fe73d1f9028eeac7028193f3470122193875f598b7addc503e534712ab437b4120776bbac32ddf8897f844ee\",\"kms_enabled\":true,\"local_key_provider_enabled\":false,\"manifest_version\":\"3\",\"name\":\"\",\"no_instance_id\":false,\"port_policy\":{\"ports\":[{\"port\":8090,\"pp\":false}],\"restrict_mode\":true},\"pre_launch_script\":\"docker volume create dstack_trishool-data >/dev/null 2>&1 || true\\nwm=$(docker volume inspect -f '{{.Mountpoint}}' dstack_trishool-data 2>/dev/null) || wm=\\nif [ -n \\\"$wm\\\" ]; then mkdir -p \\\"$wm/models\\\" || true; chown 10001:10001 \\\"$wm\\\" \\\"$wm/models\\\" || true; fi\\ntrishool_reboot_loop='while :; do m=$(docker volume inspect -f \\\"{{.Mountpoint}}\\\" dstack_trishool-data 2>/dev/null) || m=; f=\\\"$m/.trishool/reboot-request\\\"; if [ -n \\\"$m\\\" ] && [ -e \\\"$f\\\" ]; then rm -f \\\"$f\\\"; sync; systemctl reboot --force || reboot -f; fi; sleep 5; done'\\nif command -v systemd-run >/dev/null 2>&1; then\\n  systemd-run --unit=trishool-reboot-helper --collect sh -c \\\"$trishool_reboot_loop\\\" >/dev/null 2>&1 || true\\nelse\\n  setsid nohup sh -c \\\"$trishool_reboot_loop\\\" >/dev/null 2>&1 &\\nfi\\necho TRISHOOL_QUOTE_B64_BEGIN\\n( dd if=/dev/zero bs=64 count=1 status=none | /bin/dstack-util quote | base64 -w 76 ) || true\\necho TRISHOOL_QUOTE_B64_END\\necho TRISHOOL_EVENTLOG_B64_BEGIN\\n( /bin/dstack-util eventlog | base64 -w 76 ) || true\\necho TRISHOOL_EVENTLOG_B64_END\\necho TRISHOOL_SHOW_BEGIN\\n/bin/dstack-util show || true\\necho TRISHOOL_SHOW_END\\necho TRISHOOL_NPROC $(nproc 2>/dev/null || echo 0)\\necho TRISHOOL_MEMKB $(awk '/MemTotal/ {print $2}' /proc/meminfo 2>/dev/null || echo 0)\",\"public_logs\":false,\"public_sysinfo\":false,\"public_tcbinfo\":true,\"runner\":\"docker-compose\",\"secure_time\":false,\"storage_fs\":\"zfs\",\"tproxy_enabled\":true}",
+   "report_data": "06e4d2c07d1bd08194b68556a978264f1298bccf9caa7eba02ed0556e131e52b",
+   "served_model": "qwen2.5-0.5b-private-hf-8-dec-h2",
+   "model_release_id": "01a29b56-7eb4-79cd-817d-de81832f4057",
+   "weight_hashes": {
+    "files": {
+     "LICENSE": "832dd9e00a68dd83b3c3fb9f5588dad7dcf337a0db50f7d9483f310cd292e92e",
+     "README.md": "b19c806a904db6dc878a0462e70b551f6b7ac78dfbb88c2eb966ca2b9109ae15",
+     "merges.txt": "599bab54075088774b1733fde865d5bd747cbcc7a547c5bc12610e874e26f5e3",
+     "vocab.json": "ca10d7e9fb3ed18575dd1e277a2579c16d108e32f27439684afa0e10b1440910",
+     "config.json": "18e18afcaccafade98daf13a54092927904649e1dd4eba8299ab717d5d94ff45",
+     "tokenizer.json": "c0382117ea329cdf097041132f6d735924b697924d6f6fc3945713e96ce87539",
+     "model.safetensors": "fdf756fa7fcbe7404d5c60e26bff1a0c8b8aa1f72ced49e7dd0210fe288fb7fe",
+     "tokenizer_config.json": "5b5d4f65d0acd3b2d56a35b56d374a36cbc1c8fa5cf3b3febbbfabf22f359583",
+     "generation_config.json": "e558847a8b4402616f1273797b015104dc266fe4b520056fca88823ba8f8ebe6"
+    },
+    "manifest_hash": "7ebd7fe96c5dd406a6a487a0fea416190b6f43b3d89abef921a35405a16bb16d"
+   }
+  }
+ },
+ "public": {
+  "references": [
+   {
+    "name": "box-dev-phala-h200-d21-6067892",
+    "compose_hash": "a2746a026ec4e5c3c775113cb8d02c0d6bdd0177aa63632fb008a1825d7dbe70",
+    "approved": true,
+    "approved_at": "2026-12-22T01:38:52.967308Z",
+    "retired_at": null,
+    "state": "live"
+   },
+   {
+    "name": "box-dev-phala-h200-d21-6067892",
+    "compose_hash": "94d467888dd3e40c9071d2a787c17d0131119e194d93128c7d38543581621936",
+    "approved": true,
+    "approved_at": "2026-12-22T00:29:12.412988Z",
+    "retired_at": null,
+    "state": "upcoming"
+   }
+  ],
+  "models": [
+   {
+    "model_id": "qwen2.5-0.5b-private-hf-8-dec-h2",
+    "model_release_id": "01a29b56-7eb4-79cd-817d-de81832f4057",
+    "state": "live",
+    "box_manifests": [
+     {
+      "box_type": "1xH100-operator",
+      "manifest_hash": "7ebd7fe96c5dd406a6a487a0fea416190b6f43b3d89abef921a35405a16bb16d"
+     },
+     {
+      "box_type": "1xH200",
+      "manifest_hash": "7ebd7fe96c5dd406a6a487a0fea416190b6f43b3d89abef921a35405a16bb16d"
+     },
+     {
+      "box_type": "2xH100-operator",
+      "manifest_hash": "305035940978c9c96df964e813d06c07eddc03f3c14e4f4feb187876f16b253c"
+     },
+     {
+      "box_type": "cpu",
+      "manifest_hash": "3cd1864835e57fd82da4abba94e31c371c2658fb49a556c27ed0a85d4206faad"
+     },
+     {
+      "box_type": "dev-h100x1",
+      "manifest_hash": "7ebd7fe96c5dd406a6a487a0fea416190b6f43b3d89abef921a35405a16bb16d"
+     }
+    ]
+   }
+  ]
+ }
+}

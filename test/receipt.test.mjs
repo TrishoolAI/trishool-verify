@@ -1,0 +1,140 @@
+// trishool-verify receipt: the spec vectors (copies of the miner repo's tests/vectors) for the
+// signature, binding and answer hash, then a real dev receipt end to end with the network parts
+// (Intel PCCS for the quote, the KMS lists for custody) faked. "No" cases first.
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { checkReceiptSignature } from '../src/mlkem/receipt.mjs';
+import { verifyReceipt, formatProblem, reportDataOf, answerHashOf } from '../src/receipt.mjs';
+
+const read = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
+const vectors = read('receipt_v2.json');
+const protocol = read('box_protocol_v1.json');
+const dev = read('dev-receipt-22dec.json');
+const sessionKey = (b64url) => [{ key_id: `ed25519:${createHash('sha256').update(Buffer.from(b64url, 'base64url')).digest('hex').slice(0, 32)}`, algo: 'ed25519', public_key: Buffer.from(b64url, 'base64url').toString('hex') }];
+
+test('a v2 receipt with one changed field does not verify', async () => {
+  const changed = { ...vectors.receipts[0], resp_sha256: 'ff'.repeat(32) };
+
+  assert.equal(await checkReceiptSignature(changed, sessionKey(vectors.session_key)), false);
+});
+
+test('both v2 vectors (plain and sealed) verify under the session key, as the spec signs them', async () => {
+  for (const receipt of vectors.receipts) {
+    assert.equal(await checkReceiptSignature(receipt, sessionKey(vectors.session_key)), true);
+    assert.equal(formatProblem(receipt), undefined);
+  }
+});
+
+test('format: a completed receipt with no first token is refused; one whose only token was hidden is not', () => {
+  const [hidden, noFirst] = vectors.format_cases;
+
+  assert.match(formatProblem(noFirst.receipt), /first_token_at/);
+  assert.equal(formatProblem(hidden.receipt), undefined);
+});
+
+test('report_data recomputes to the spec vectors, binding 1 and binding 2', () => {
+  for (const v of [...protocol.report_data, ...protocol.report_data_binding2]) {
+    const got = reportDataOf({ nonce: v.nonce, sessionKey: Buffer.from(v.session_key, 'base64url'), modelReleaseId: v.model_release_id, engine: v.engine ?? null });
+
+    assert.equal(got, v.report_data, v.name);
+  }
+});
+
+test('resp_sha256 of the vector answer, read as text and as a chat completion', async () => {
+  const completion = { choices: [{ message: { content: vectors.answer_text } }] };
+
+  assert.equal((await answerHashOf(Buffer.from(vectors.answer_text))).hash, vectors.answer_resp_sha256);
+  assert.equal((await answerHashOf(Buffer.from(JSON.stringify(completion)))).hash, vectors.answer_resp_sha256);
+});
+
+// A fake API serving the dev records; `change` edits a copy before it is served.
+function api(change = (x) => x) {
+  const data = change(structuredClone(dev));
+  const routes = {
+    [`/v1/receipts/${dev.receipt.receipt_id}`]: { receipt: data.receipt, checks: [] },
+    [`/v1/attestations/${dev.attestation.attestation_id}`]: data.attestation,
+    [`/v1/attestations/${dev.attestation.attestation_id}/evidence`]: data.evidence,
+    '/v1/public/attestations': data.public,
+  };
+  return async (url) => {
+    const body = routes[new URL(url).pathname];
+    return { ok: body !== undefined, status: body ? 200 : 404, json: async () => body };
+  };
+}
+const fakes = (over = {}) => ({
+  api: 'https://api.test',
+  receiptId: dev.receipt.receipt_id,
+  verifyQuote: async (report) => (report.attestation.report_data === dev.attestation.attestation_id ? { ok: true, status: 'UpToDate' } : { ok: false, detail: 'quote report_data does not bind the report' }),
+  checkKeyCustody: async () => ({ id: 'id-5', title: 'custody', status: 'pass', detail: 'fake' }),
+  fetch: api(),
+  ...over,
+});
+const status = (result) => Object.fromEntries(result.lines.map((l) => [l.id, l.status]));
+
+test('a receipt changed after signing: the signature fails and so does the verdict', async () => {
+  const result = await verifyReceipt(fakes({ fetch: api((d) => ((d.receipt.usage.completion_tokens += 1), d)) }));
+
+  assert.equal(status(result)['receipt.signature'], 'fail');
+  assert.equal(result.verified, false);
+});
+
+test('evidence for another session key: the signature and the binding both fail', async () => {
+  const other = Buffer.alloc(32, 7).toString('base64url');
+  const result = await verifyReceipt(fakes({ fetch: api((d) => ((d.evidence.session_key = other), d)) }));
+
+  assert.equal(status(result)['receipt.signature'], 'fail');
+  assert.equal(status(result)['id-2'], 'fail');
+  assert.equal(result.verified, false);
+});
+
+test('weights not published for the release, or a box release that is not a reference: fail', async () => {
+  const weights = await verifyReceipt(fakes({ fetch: api((d) => ((d.public.models[0].box_manifests = []), d)) }));
+  const release = await verifyReceipt(fakes({ fetch: api((d) => ((d.public.references = []), d)) }));
+
+  assert.equal(status(weights)['receipt.weights'], 'fail');
+  assert.equal(status(release)['receipt.release'], 'fail');
+  assert.equal(status(release)['id-4'], 'fail');
+  assert.equal(weights.verified || release.verified, false);
+});
+
+test('an attestation revoked before the answer finished: id-3 fails', async () => {
+  const result = await verifyReceipt(fakes({ fetch: api((d) => ((d.attestation.revoked_at = '2026-12-22T01:45:00Z'), d)) }));
+
+  assert.equal(status(result)['id-3'], 'fail');
+  assert.equal(result.verified, false);
+});
+
+test('a compose hash you pin that is not the measured one: id-4 fails', async () => {
+  const result = await verifyReceipt(fakes({ acceptedComposeHashes: ['00'.repeat(32)] }));
+
+  assert.equal(status(result)['id-4'], 'fail');
+  assert.equal(result.verified, false);
+});
+
+test('a request or answer that is not the one bound: fail', async () => {
+  const result = await verifyReceipt(fakes({ request: Buffer.from('{}'), answer: Buffer.from('not it') }));
+
+  assert.equal(status(result)['receipt.request'], 'fail');
+  assert.equal(status(result)['receipt.answer'], 'fail');
+  assert.equal(result.verified, false);
+});
+
+test('the real dev receipt: every line passes, with the compose replayed for real from its event log', async () => {
+  const result = await verifyReceipt(fakes());
+
+  assert.deepEqual(status(result), {
+    'receipt.format': 'pass', 'receipt.signature': 'pass', 'id-1': 'pass', 'id-2': 'pass', 'receipt.key': 'pass', 'id-3': 'pass',
+    'id-4': 'pass', 'id-5': 'pass', 'receipt.release': 'pass', 'receipt.weights': 'pass', 'receipt.request': 'skip', 'receipt.answer': 'skip',
+  });
+  assert.equal(result.compose_hash, dev.public.references[0].compose_hash);
+  assert.equal(result.verified, true);
+});
+
+test('a saved receipt file is checked the same as one read by id', async () => {
+  const result = await verifyReceipt(fakes({ receiptId: undefined, receipt: structuredClone(dev.receipt) }));
+
+  assert.equal(result.verified, true);
+});
