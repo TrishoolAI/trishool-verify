@@ -18,6 +18,7 @@ import { verifyReceipt } from '../src/receipt.mjs';
 import { checkImage } from '../src/image/check.mjs';
 import { createRegistry } from '../src/image/registry.mjs';
 import { gitSource, githubSource } from '../src/image/source.mjs';
+import { showLine } from '../src/names.mjs';
 
 const USAGE = `usage:
   trishool-verify <gateway-url> <model> --key-file <path> [--gpu fresh] [--no-images] [--state <file>]
@@ -34,7 +35,20 @@ No release pin is needed: the box's release must be on the gateway's published l
 (/v1/public/attestations), with its compose text and OS measurements, and its images must
 rebuild from source. A release not seen on this machine before gets the image check even
 with --no-images; passes are remembered in --state (default ${DEFAULT_STATE}).
---accept-compose is optional: it narrows the published list to the hashes you name.`;
+--accept-compose is optional: it narrows the published list to the hashes you name.
+
+Each line reads STATUS, the check's plain name (the website's), its id in brackets, then what it checks,
+in the website's order:
+  Hardware (id-1)            a real Intel TDX machine: the quote chains to Intel's root
+  Fresh (id-2, id-3)         the proof names your nonce and the box's keys; the keys are still in force
+  Private (id-6.mlkem)       only this box could read your request (id-6, Phala's TLS/X25519 check, is N/A)
+  Keys (id-5)                the box's private keys come from a key service we name (our KMS or Phala's)
+  Code (id-4, release)       the code that booted is measured, and is a release on Trishool's published list
+  GPU (gpu.fresh)            NVIDIA signed a fresh report over your nonce, for the GPUs the box booted with
+  Rebuild (image:*)          each image the box runs rebuilds from Trishool's public source
+Receipts add Signed (receipt.format, receipt.signature, receipt.key), Model (receipt.weights) and
+Your bytes (receipt.request, receipt.answer); their Code includes receipt.release. ZDR rests on Code.
+--json keeps each check's id and adds its name.`;
 
 let parsed;
 try {
@@ -81,7 +95,7 @@ function source() {
 }
 
 const imageOptions = { registry: createRegistry(), source: source(), python: values.python };
-const show = (l) => `${String(l.status).toUpperCase().padEnd(4)} ${l.id.padEnd(24)} ${l.title}${l.detail ? `\n     ${' '.repeat(24)} ${l.detail}` : ''}`;
+const show = showLine;
 
 let result;
 let verified;

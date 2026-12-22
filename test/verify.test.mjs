@@ -275,3 +275,12 @@ test('VERIFIED on a CPU box: gpu.fresh n/a does not count against the verdict', 
   assert.equal(result.lines.find((l) => l.id === 'gpu.fresh').status, 'n/a');
   assert.equal(result.verified, true);
 });
+
+test('every line has its plain name, and the lines come in the website\'s order (Hardware first, Rebuild last)', async () => {
+  const result = await run(parts(), { gpu: 'fresh' });
+
+  assert.ok(result.lines.every((l) => typeof l.name === 'string' && l.name.length > 0));
+  assert.deepEqual(result.lines.map((l) => l.id).slice(0, 8), ['id-1', 'id-2', 'id-3', 'id-6.mlkem', 'id-6', 'id-5', 'id-4', 'release']);
+  assert.deepEqual(result.lines.map((l) => l.name).slice(0, 9), ['Hardware', 'Fresh', 'Fresh', 'Private', 'Private', 'Keys', 'Code', 'Code', 'GPU']);
+  assert.ok(result.lines.slice(9).every((l) => l.name === 'Rebuild'));
+});

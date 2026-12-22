@@ -23,3 +23,8 @@ test('an unknown option, or --request-sha256 that is not 64 hex, is a usage erro
   assert.equal(cli('--bogus').status, 2);
   assert.equal(cli('receipt', 'https://api.test', 'rcpt-X', '--request-sha256', 'abc').status, 2);
 });
+
+test('--help names the checks plainly, with their ids', () => {
+  const out = cli('--help').stdout;
+  for (const words of ['Hardware (id-1)', 'Fresh (id-2, id-3)', 'Private (id-6.mlkem)', 'Keys (id-5)', 'Code (id-4, release)', 'GPU (gpu.fresh)', 'Rebuild (image:*)']) assert.ok(out.includes(words), words);
+});

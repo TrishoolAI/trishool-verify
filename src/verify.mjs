@@ -11,6 +11,7 @@ import { checkFreshGpu as freshGpuCheck } from './gpu.mjs';
 import { checkImage as imageCheck } from './image/check.mjs';
 import { checkKeyCustody as custodyCheck } from './custody.mjs';
 import { checkRelease, followedHashes } from './release.mjs';
+import { named } from './names.mjs';
 
 // Our own dstack KMS for each gateway (GetMeta answers its root). An empty list means the gateway
 // runs no KMS of its own: production boxes boot from Phala's KMS only (decided 7 and 13 Dec; no
@@ -103,7 +104,7 @@ export async function verifyBox(options) {
   for (const l of transcript.lines) {
     if (l.id === 'id-5') continue;
     if (l.id === 'id-6') {
-      lines.push({ ...l, status: 'n/a', detail: '@phala/aci-verifier knows TLS and X25519 E2EE only; our channel is ML-KEM: see id-6.mlkem' });
+      lines.push({ ...l, status: 'n/a', detail: '@phala/aci-verifier knows TLS and X25519 E2EE only; our channel is ML-KEM: see Private (id-6.mlkem)' });
     } else {
       lines.push({ ...l, by: '@phala/aci-verifier' });
     }
@@ -119,7 +120,7 @@ export async function verifyBox(options) {
   const ownKmsUrls = options.ownKmsUrls?.length ? options.ownKmsUrls : OWN_KMS[base] ?? [];
   const noOwnKms = !options.ownKmsUrls?.length && Array.isArray(OWN_KMS[base]) && OWN_KMS[base].length === 0;
   if (!phalaOk) {
-    lines.push({ id: 'id-5', title: 'private-key custody: the key provider measured into RTMR3 is our KMS or a Phala KMS', status: 'fail', detail: 'not checked: id-1..id-4 did not all pass', by: 'trishool-verify' });
+    lines.push({ id: 'id-5', title: 'private-key custody: the key provider measured into RTMR3 is our KMS or a Phala KMS', status: 'fail', detail: 'not checked: Hardware, Fresh and Code (id-1..id-4) did not all pass', by: 'trishool-verify' });
   } else {
     log('custody: key providers');
     const custody = await checkKeyCustody({ report, ownKmsUrls, noOwnKms, acceptRoots: options.acceptKmsRoots ?? [], offline: options.kmsOffline ?? false, fetch });
@@ -140,7 +141,7 @@ export async function verifyBox(options) {
   // 3. Fresh GPU evidence, only on a report Phala verified (its RTMR3 replay backs the boot record).
   if (gpu === 'fresh') {
     if (!phalaOk) {
-      lines.push({ id: 'gpu.fresh', title: 'fresh GPU evidence over our nonce', status: 'fail', detail: 'not checked: id-1..id-4 did not all pass', by: 'trishool-verify' });
+      lines.push({ id: 'gpu.fresh', title: 'fresh GPU evidence over our nonce', status: 'fail', detail: 'not checked: Hardware, Fresh and Code (id-1..id-4) did not all pass', by: 'trishool-verify' });
     } else {
       log('gpu: NVIDIA NRAS');
       const line = await checkFreshGpu({ report, nonce, keysetDigest: transcript.verification.workloadKeysetDigest });
@@ -200,11 +201,12 @@ export async function verifyBox(options) {
       notes.push(`images: not re-run (--no-images): ${releaseName} (${composeHash.slice(0, 8)}) was rebuilt from source on this machine at ${seen.passed_at} (${state.path})`);
     }
   } else if (images || phalaOk) {
-    lines.push({ id: 'images', title: 'images against the repo', status: 'fail', detail: !phalaOk ? 'not checked: id-1..id-4 did not all pass' : 'the report has no app_compose', by: 'trishool-verify' });
+    lines.push({ id: 'images', title: 'images against the repo', status: 'fail', detail: !phalaOk ? 'not checked: Hardware, Fresh and Code (id-1..id-4) did not all pass' : 'the report has no app_compose', by: 'trishool-verify' });
   }
   return finish();
 
   function finish() {
+    lines.splice(0, lines.length, ...named(lines)); // plain names, in the website's order
     const counted = lines.filter((l) => l.status !== 'skip' && l.status !== 'n/a');
     result.verified = counted.length > 0 && counted.every((l) => l.status === 'pass') && phalaRan();
     return result;

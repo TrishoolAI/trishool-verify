@@ -4,18 +4,34 @@ Check a Trishool box yourself, in one verdict. Nothing to trust on our side but 
 the public services it calls (Intel's PCCS through Phala's verifier, NVIDIA's attestation
 service, the image registries, and this repository).
 
-| Line | What it proves | By |
-|---|---|---|
-| `id-1` | the TDX quote verifies to Intel's root and binds `report_data` | `@phala/aci-verifier` |
-| `id-2` | the keyset → digest → statement → `report_data`, recomputed for **our** nonce | `@phala/aci-verifier` |
-| `id-3` | the keyset has not expired | `@phala/aci-verifier` |
-| `id-4` | the running compose is measured into RTMR3 and is on Trishool's published list | `@phala/aci-verifier` |
-| `release` | that release is on Trishool's published list, in full: its `app_compose` is published and hashes to the measured compose, and the box's MRTD and RTMR0..2 equal the published ones. See [Releases](#releases-no-pinning) | this tool |
-| `id-5` | key custody: the key provider measured into RTMR3 (the `key-provider` event) is a KMS we trust: our own dstack KMS, or one on Phala's public KMS list. See [Key custody](#key-custody-id-5) | this tool |
-| `id-6` | Phala's channel check knows TLS and X25519 only: shown as `N/A` | `@phala/aci-verifier` |
-| `id-6.mlkem` | one real sealed chat to the attested ML-KEM-768 key: the box that answered opened it with that key, and its signed receipt binds this request and answer | this tool |
-| `gpu.fresh` | with `--gpu fresh`: NVIDIA signed the GPUs' evidence over a nonce derived from ours (NRAS v3, ES384 under NVIDIA's JWKS), and they are the same GPUs as the boot record measured into RTMR3: the UEIDs NVIDIA signed must equal the boot record's (shown as `same GPU as the boot record: PASS`; `--json` has both lists). On a CPU box it is `N/A`, not a failure: only when the measured boot has no GPU record (no `gpu-attestation` event in RTMR3), the measured compose reserves no GPU, and the box offers no GPU evidence | this tool |
-| `image:<name>` | each image the measured compose pins (and the engine the keyset names) is what its Dockerfile builds at the commit: see below. A release this machine has not seen before always gets this check, even with `--no-images` | this tool |
+| Name | Line | What it proves | By |
+|---|---|---|---|
+| Hardware | `id-1` | the TDX quote verifies to Intel's root and binds `report_data` | `@phala/aci-verifier` |
+| Fresh | `id-2` | the keyset → digest → statement → `report_data`, recomputed for **our** nonce | `@phala/aci-verifier` |
+| Fresh | `id-3` | the keyset has not expired | `@phala/aci-verifier` |
+| Private | `id-6.mlkem` | one real sealed chat to the attested ML-KEM-768 key: the box that answered opened it with that key, and its signed receipt binds this request and answer | this tool |
+| Private | `id-6` | Phala's channel check knows TLS and X25519 only: shown as `N/A` | `@phala/aci-verifier` |
+| Keys | `id-5` | key custody: the key provider measured into RTMR3 (the `key-provider` event) is a KMS we trust: our own dstack KMS, or one on Phala's public KMS list. See [Key custody](#key-custody-id-5) | this tool |
+| Code | `id-4` | the running compose is measured into RTMR3 and is on Trishool's published list | `@phala/aci-verifier` |
+| Code | `release` | that release is on Trishool's published list, in full: its `app_compose` is published and hashes to the measured compose, and the box's MRTD and RTMR0..2 equal the published ones. See [Releases](#releases-no-pinning) | this tool |
+| GPU | `gpu.fresh` | with `--gpu fresh`: NVIDIA signed the GPUs' evidence over a nonce derived from ours (NRAS v3, ES384 under NVIDIA's JWKS), and they are the same GPUs as the boot record measured into RTMR3: the UEIDs NVIDIA signed must equal the boot record's (shown as `same GPU as the boot record: PASS`; `--json` has both lists). On a CPU box it is `N/A`, not a failure: only when the measured boot has no GPU record (no `gpu-attestation` event in RTMR3), the measured compose reserves no GPU, and the box offers no GPU evidence | this tool |
+| Rebuild | `image:<name>` | each image the measured compose pins (and the engine the keyset names) is what its Dockerfile builds at the commit: see below. A release this machine has not seen before always gets this check, even with `--no-images` | this tool |
+
+Each line reads the status, the check's plain name, its id in brackets, then what it checks:
+
+```
+PASS Hardware (id-1)              hardware quote verifies to the TEE vendor root and binds report_data
+                                  TDX quote verified to the Intel root (TCB UpToDate)
+PASS Fresh (id-2)                 keyset JCS → digest → statement → report_data recomputed for our nonce
+PASS Fresh (id-3)                 keyset not expired (now < not_after)
+```
+
+The names are the website's (Check now's rows Hardware, Fresh, Private, Code, ZDR, GPU, Model; the
+Receipts card's Signed and "Your bytes"; the Rebuild tab), and the lines come in that order. Checks
+that one website row covers sit together under its name: `Fresh` is `id-2` and `id-3`, `Code` is
+`id-4` and `release`. `Keys` (`id-5`) has no row on Check now; `ZDR` has no line here, it rests on
+`Code`. Scripts can match either the name (`^FAIL Code `) or the id (`(release)`); `--json` keeps
+each line's `id` and adds its `name`.
 
 `VERIFIED` only when every line that ran passed. Exit code 0 = verified, 1 = not, 2 = usage.
 
@@ -97,20 +113,20 @@ The chain it walks: receipt → signed by the box's session key → that key is 
 `report_data` → which is inside a TDX quote that verifies to Intel's root → whose RTMR3 measures
 an approved compose.
 
-| Line | What it proves | By |
-|---|---|---|
-| `receipt.format` | a well-formed v2 `trishool-receipt` (every field, types, `received ≤ first token ≤ finished`) | this tool |
-| `receipt.signature` | Ed25519 by the session key over the canonical JSON without `signature`, as the miner repo's `docs/box_protocol_v1.md` §"Receipt v2" says; `key_id` = first 32 hex of SHA-256(session key) | this tool |
-| `id-1` | the box's TDX quote verifies to Intel's root and holds the `report_data` recomputed in `id-2` | `@phala/aci-verifier` |
-| `id-2` | `report_data` recomputed from the challenge nonce, session key, release and engine (§"Evidence binding", binding 1 or 2) = the attestation id the receipt names | this tool |
-| `receipt.key` | the receipt's `key_id`, `session_id` and `model_release_id` are the key and release the quote binds | this tool |
-| `id-3` | the attestation was in force when the answer was served: verdict pass, admitted before `received_at`, not revoked before `finished_at` (the platform's record of those times) | this tool |
-| `id-4` | the event log replays to the quote's RTMR3 and names an approved compose on Trishool's list | `@phala/aci-verifier` |
-| `id-5` | key custody, as for a box (above) | this tool |
-| `receipt.release` | `box.box_release_id` is a published reference with the measured compose, approved when the answer was served | this tool |
-| `receipt.weights` | `weights_manifest_hash` is a published manifest of the model release (`/v1/public/attestations` `models[].box_manifests[].manifest_hash`) and what the box reported at attestation | this tool |
-| `receipt.request` | with `--request <file>`: SHA-256 of the file = `req_sha256`. Give the exact bytes you sent (for a sealed request, the plaintext JSON you sealed). Or `--request-sha256 <hex>`: a hash you were given, such as the `x-trishool-request-sha256` header a reseller proxy returns (it does not keep the plaintext) | this tool |
-| `receipt.answer` | with `--answer <file>`: `resp_sha256` recomputed (choice 0's text, `\n`, the canonical JSON of its tool calls). A chat completion JSON is read as such; any other file is the answer text, exactly as saved (no trailing newline added or removed) | this tool |
+| Name | Line | What it proves | By |
+|---|---|---|---|
+| Signed | `receipt.format` | a well-formed v2 `trishool-receipt` (every field, types, `received ≤ first token ≤ finished`) | this tool |
+| Signed | `receipt.signature` | Ed25519 by the session key over the canonical JSON without `signature`, as the miner repo's `docs/box_protocol_v1.md` §"Receipt v2" says; `key_id` = first 32 hex of SHA-256(session key) | this tool |
+| Signed | `receipt.key` | the receipt's `key_id`, `session_id` and `model_release_id` are the key and release the quote binds | this tool |
+| Hardware | `id-1` | the box's TDX quote verifies to Intel's root and holds the `report_data` recomputed in `id-2` | `@phala/aci-verifier` |
+| Fresh | `id-2` | `report_data` recomputed from the challenge nonce, session key, release and engine (§"Evidence binding", binding 1 or 2) = the attestation id the receipt names | this tool |
+| Fresh | `id-3` | the attestation was in force when the answer was served: verdict pass, admitted before `received_at`, not revoked before `finished_at` (the platform's record of those times) | this tool |
+| Keys | `id-5` | key custody, as for a box (above) | this tool |
+| Code | `id-4` | the event log replays to the quote's RTMR3 and names an approved compose on Trishool's list | `@phala/aci-verifier` |
+| Code | `receipt.release` | `box.box_release_id` is a published reference with the measured compose, approved when the answer was served | this tool |
+| Model | `receipt.weights` | `weights_manifest_hash` is a published manifest of the model release (`/v1/public/attestations` `models[].box_manifests[].manifest_hash`) and what the box reported at attestation | this tool |
+| Your bytes | `receipt.request` | with `--request <file>`: SHA-256 of the file = `req_sha256`. Give the exact bytes you sent (for a sealed request, the plaintext JSON you sealed). Or `--request-sha256 <hex>`: a hash you were given, such as the `x-trishool-request-sha256` header a reseller proxy returns (it does not keep the plaintext) | this tool |
+| Your bytes | `receipt.answer` | with `--answer <file>`: `resp_sha256` recomputed (choice 0's text, `\n`, the canonical JSON of its tool calls). A chat completion JSON is read as such; any other file is the answer text, exactly as saved (no trailing newline added or removed) | this tool |
 
 `RECEIPT VERIFIED` only when every line that ran passed (`--request`/`--answer` lines are `SKIP`
 without the files). Exit code 0 = verified, 1 = not, 2 = usage. The receipt can be an id or a
