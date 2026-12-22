@@ -27,6 +27,8 @@ test('an unknown option, or --request-sha256 that is not 64 hex, is a usage erro
 test('--help names the checks plainly, with their ids', () => {
   const out = cli('--help').stdout;
   for (const words of ['Hardware (id-1)', 'Fresh (id-2, id-3)', 'Private (id-6.mlkem)', 'Keys (id-5)', 'Code (id-4, release)', 'GPU (gpu.fresh)', 'Model (weights)', 'Rebuild (image:*)']) assert.ok(out.includes(words), words);
+  assert.match(out, /Private \(id-6\.mlkem\) +End to End Encrypted/);
+  assert.doesNotMatch(out, /could read your request/);
 });
 
 test('a --key-file or --report that cannot be read is a usage error: a plain message, exit 2, no stack trace', () => {

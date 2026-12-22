@@ -41,7 +41,7 @@ Each line reads STATUS, the check's plain name (the website's), its id in bracke
 in the website's order:
   Hardware (id-1)            a real Intel TDX machine: the quote chains to Intel's root
   Fresh (id-2, id-3)         the proof names your nonce and the box's keys; the keys are still in force
-  Private (id-6.mlkem)       only this box could read your request (id-6, Phala's TLS/X25519 check, is N/A)
+  Private (id-6.mlkem)       End to End Encrypted (id-6, Phala's TLS/X25519 check, is N/A)
   Keys (id-5)                the box's private keys come from a key service we name (our KMS or Phala's)
   Code (id-4, release)       the code that booted is measured, and is a release on Trishool's published list
   GPU (gpu.fresh)            NVIDIA signed a fresh report over your nonce, for the GPUs the box booted with

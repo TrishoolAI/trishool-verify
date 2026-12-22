@@ -73,7 +73,8 @@ export function checkRelease({ composeHash, quote, references, listError, listUr
     const differ = OS_FIELDS.filter((f) => hex(r[f]) !== measured[f]).map((f) => `${f.toUpperCase()} box ${measured[f].slice(0, 12)}… ≠ published ${hex(r[f]).slice(0, 12)}…`);
     return line('fail', `OS differs from the published release: ${differ.join('; ')}`, evidence);
   }
-  const how = match.compose_match === 'recipe' ? `, admitted by recipe: ${match.compose_reference ?? '?'}` : '';
-  return line('pass', `${match.name ?? '(unnamed)'} (${h8(hash)}, ${match.state}${how}): published app_compose hashes to the measured compose; MRTD and RTMR0..2 equal the published values`,
+  // An exact and a content match read the same (VarKrishin, 22 Dec: "as long as it matches, we should be good");
+  // how it matched stays in the evidence, for --json.
+  return line('pass', `${match.name ?? '(unnamed)'} (${h8(hash)}, ${match.state}): published app_compose hashes to the measured compose; MRTD and RTMR0..2 equal the published values`,
     { ...evidence, name: match.name ?? null, state: match.state ?? null, compose_match: match.compose_match ?? null, compose_reference: match.compose_reference ?? null });
 }

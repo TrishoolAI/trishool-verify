@@ -156,10 +156,16 @@ test('release: an unreadable list fails the release line', async () => {
   assert.equal(result.verified, false);
 });
 
-test('release: a recipe-admitted box (its own measured compose published as live) passes and says how', async () => {
+// VarKrishin, 22 Dec: "as long as it matches, we should be good": a content match reads the same as an exact one;
+// how it matched stays in --json only.
+test('release: a box admitted on a content match passes with the same line as an exact match; --json keeps how', async () => {
   const result = await run(parts({ references: [published({ approved: true, compose_match: 'recipe', compose_reference: 'settings recipe 1' })] }));
+  const exact = await run(parts({ references: [published({ approved: true })] }));
 
-  assert.match(line(result, 'release').detail, /admitted by recipe: settings recipe 1/);
+  assert.equal(line(result, 'release').status, 'pass');
+  assert.equal(line(result, 'release').detail, line(exact, 'release').detail);
+  assert.doesNotMatch(line(result, 'release').detail, /recipe|exact/i);
+  assert.deepEqual([result.release.compose_match, result.release.compose_reference], ['recipe', 'settings recipe 1']);
 });
 
 test('--accept-compose still narrows: a published release you did not name fails, one you named passes', async () => {
