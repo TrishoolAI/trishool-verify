@@ -9,12 +9,13 @@ service, the image registries, and this repository).
 | `id-1` | the TDX quote verifies to Intel's root and binds `report_data` | `@phala/aci-verifier` |
 | `id-2` | the keyset → digest → statement → `report_data`, recomputed for **our** nonce | `@phala/aci-verifier` |
 | `id-3` | the keyset has not expired | `@phala/aci-verifier` |
-| `id-4` | the running compose is measured into RTMR3 and is a release you accept | `@phala/aci-verifier` |
+| `id-4` | the running compose is measured into RTMR3 and is on Trishool's published list | `@phala/aci-verifier` |
+| `release` | that release is on Trishool's published list, in full: its `app_compose` is published and hashes to the measured compose, and the box's MRTD and RTMR0..2 equal the published ones. See [Releases](#releases-no-pinning) | this tool |
 | `id-5` | key custody: the key provider measured into RTMR3 (the `key-provider` event) is a KMS we trust: our own dstack KMS, or one on Phala's public KMS list. See [Key custody](#key-custody-id-5) | this tool |
 | `id-6` | Phala's channel check knows TLS and X25519 only: shown as `N/A` | `@phala/aci-verifier` |
 | `id-6.mlkem` | one real sealed chat to the attested ML-KEM-768 key: the box that answered opened it with that key, and its signed receipt binds this request and answer | this tool |
 | `gpu.fresh` | with `--gpu fresh`: NVIDIA signed the GPUs' evidence over a nonce derived from ours (NRAS v3, ES384 under NVIDIA's JWKS), and they are the same GPUs as the boot record measured into RTMR3: the UEIDs NVIDIA signed must equal the boot record's (shown as `same GPU as the boot record: PASS`; `--json` has both lists). On a CPU box it is `N/A`, not a failure: only when the measured boot has no GPU record (no `gpu-attestation` event in RTMR3), the measured compose reserves no GPU, and the box offers no GPU evidence | this tool |
-| `image:<name>` | each image the measured compose pins (and the engine the keyset names) is what its Dockerfile builds at the commit: see below | this tool |
+| `image:<name>` | each image the measured compose pins (and the engine the keyset names) is what its Dockerfile builds at the commit: see below. A release this machine has not seen before always gets this check, even with `--no-images` | this tool |
 
 `VERIFIED` only when every line that ran passed. Exit code 0 = verified, 1 = not, 2 = usage.
 
@@ -25,24 +26,54 @@ Node 22.15 or later. For the engine image, also `python3` (it re-applies our vLL
 ```bash
 git clone https://github.com/TrishoolAI/trishool-verify && cd trishool-verify
 npm ci
-node bin/trishool-verify.mjs https://api.trishool.ai <model> --key-file ~/trishool-key.txt --gpu fresh \
-  --accept-compose <compose hash you accept>
+node bin/trishool-verify.mjs https://api.trishool.ai <model> --key-file ~/trishool-key.txt --gpu fresh
+
+# then, for a quick check (a new release still gets its images checked the first time):
+node bin/trishool-verify.mjs https://api.trishool.ai <model> --key-file ~/trishool-key.txt --gpu fresh --no-images
 ```
 
+No release hash to pin or update: the tool follows the releases Trishool publishes and checks them
+(see [Releases](#releases-no-pinning)).
+
 - `--key-file`: your API key, read from the file, never printed. One fresh nonce per run.
-- `--accept-compose <hash>` (repeat): the releases you accept. Without it, the approved hashes on the
-  platform's public list are used and the output says so: that trusts our list.
 - `--gpu fresh`: also ask for fresh GPU evidence (rate-limited at 6 a minute per key).
-- `--no-images`: skip the image check (it downloads our layers: a few MB to ~20 MB per image).
+- `--no-images`: skip the image check for releases whose images already passed on this machine (it
+  downloads our layers: a few MB to ~20 MB per image). A release not seen before is checked anyway,
+  and the output says `NEW release <name> (<hash>): images rebuilt from source: PASS`.
+- `--state <file>`: where those passes are remembered (default `~/.cache/trishool-verify/seen.json`;
+  delete it to check every image again).
+- `--accept-compose <hash>` (repeat, optional): a stricter filter. Only the published releases you
+  name pass; one you name that is not published still fails.
 - `--json <file>` or `--json -`: the whole result as JSON: hashes and ids, never prompt or answer text.
 - `--kms-url <url>` (repeat): our dstack KMS to ask for its root key. Default: the KMS of the platform
-  you name (`https://kms-dev.trishool.ai:8000` for `api-dev`; none yet for others, so a box on our KMS
-  there shows `UNKNOWN` until you give `--kms-url` or `--accept-kms-root`).
+  you name: `https://kms-dev.trishool.ai:8000` for `api-dev`; none for `api.trishool.ai`, whose boxes
+  boot from Phala's KMS only (a root there that is not Phala's fails as `unknown KMS`). For any
+  other gateway, give `--kms-url` or `--accept-kms-root`, or a box on its own KMS shows `UNKNOWN`.
+- `-h`, `--help`: the usage.
 - `--accept-kms-root <hex>` (repeat): also trust this KMS root public key (SPKI DER, hex), like pap's
   `--accept-dstack-kms-root-public-key`.
 - `--kms-offline`: fetch no KMS roots; trust only `--accept-kms-root`.
 - `--report <saved.json> --nonce <hex>`: check a report you saved earlier, with the nonce you asked it
   for. Everything but `id-6.mlkem` runs (it needs a box serving now); the verdict says so.
+
+## Releases (no pinning)
+
+The box's release is followed from Trishool's public list, `GET <gateway>/v1/public/attestations`
+(`references[]`), and checked, not trusted:
+
+1. the compose hash measured into RTMR3 is on the list (an entry marked `retired` is not: it fails as
+   "not on Trishool's list"). A box admitted by recipe (a compose that matches a listed release
+   with only harmless fields changed) is on the list too: its own measured compose is published as a
+   `live` entry with `compose_match: recipe`, and the line says so;
+2. that entry publishes `app_compose`, and its SHA-256 is the measured compose hash (otherwise:
+   "release not published in full");
+3. the box's MRTD and RTMR0..2, read from the verified quote, equal the entry's;
+4. the images that compose pins rebuild from their source (`image:*`). The first time this machine
+   sees a compose, its images are checked even with `--no-images`; only a full pass is remembered
+   (`--state`), so later quick runs skip them and a new release gets the full check on its own.
+
+If the list cannot be read, the line fails. `--json` has a `release` object (name, state, how the
+compose matched) and `new_release` when a release was seen for the first time.
 
 Only one image:
 
@@ -59,6 +90,7 @@ it names. No API key needed.
 ```bash
 node bin/trishool-verify.mjs receipt https://api.trishool.ai rcpt-<id>
 node bin/trishool-verify.mjs receipt https://api.trishool.ai saved-receipt.json --request body.json --answer answer.json
+node bin/trishool-verify.mjs receipt https://api.trishool.ai rcpt-<id> --request-sha256 <x-trishool-request-sha256>
 ```
 
 The chain it walks: receipt → signed by the box's session key → that key is bound into
@@ -73,11 +105,11 @@ an approved compose.
 | `id-2` | `report_data` recomputed from the challenge nonce, session key, release and engine (§"Evidence binding", binding 1 or 2) = the attestation id the receipt names | this tool |
 | `receipt.key` | the receipt's `key_id`, `session_id` and `model_release_id` are the key and release the quote binds | this tool |
 | `id-3` | the attestation was in force when the answer was served: verdict pass, admitted before `received_at`, not revoked before `finished_at` (the platform's record of those times) | this tool |
-| `id-4` | the event log replays to the quote's RTMR3 and names a compose you accept | `@phala/aci-verifier` |
+| `id-4` | the event log replays to the quote's RTMR3 and names an approved compose on Trishool's list | `@phala/aci-verifier` |
 | `id-5` | key custody, as for a box (above) | this tool |
 | `receipt.release` | `box.box_release_id` is a published reference with the measured compose, approved when the answer was served | this tool |
 | `receipt.weights` | `weights_manifest_hash` is a published manifest of the model release (`/v1/public/attestations` `models[].box_manifests[].manifest_hash`) and what the box reported at attestation | this tool |
-| `receipt.request` | with `--request <file>`: SHA-256 of the file = `req_sha256`. Give the exact bytes you sent (for a sealed request, the plaintext JSON you sealed) | this tool |
+| `receipt.request` | with `--request <file>`: SHA-256 of the file = `req_sha256`. Give the exact bytes you sent (for a sealed request, the plaintext JSON you sealed). Or `--request-sha256 <hex>`: a hash you were given, such as the `x-trishool-request-sha256` header a reseller proxy returns (it does not keep the plaintext) | this tool |
 | `receipt.answer` | with `--answer <file>`: `resp_sha256` recomputed (choice 0's text, `\n`, the canonical JSON of its tool calls). A chat completion JSON is read as such; any other file is the answer text, exactly as saved (no trailing newline added or removed) | this tool |
 
 `RECEIPT VERIFIED` only when every line that ran passed (`--request`/`--answer` lines are `SKIP`

@@ -138,3 +138,14 @@ test('a saved receipt file is checked the same as one read by id', async () => {
 
   assert.equal(result.verified, true);
 });
+
+test('--request-sha256: a request hash given by the proxy (x-trishool-request-sha256) is checked against req_sha256', async () => {
+  const match = await verifyReceipt(fakes({ requestSha256: dev.receipt.req_sha256.toUpperCase() }));
+  assert.equal(status(match)['receipt.request'], 'pass');
+  assert.equal(match.verified, true);
+
+  const other = await verifyReceipt(fakes({ requestSha256: `sha256:${'0'.repeat(64)}` }));
+  assert.equal(status(other)['receipt.request'], 'fail');
+  assert.match(other.lines.find((l) => l.id === 'receipt.request').detail, /you gave 000000000000/);
+  assert.equal(other.verified, false);
+});

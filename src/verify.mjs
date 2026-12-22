@@ -10,9 +10,19 @@ import { checkChannel as mlkemCheck } from './mlkem/check.mjs';
 import { checkFreshGpu as freshGpuCheck } from './gpu.mjs';
 import { checkImage as imageCheck } from './image/check.mjs';
 import { checkKeyCustody as custodyCheck } from './custody.mjs';
+import { checkRelease, followedHashes } from './release.mjs';
 
-// Our own dstack KMS for each gateway (GetMeta answers its root). Others: pass --kms-url.
-export const OWN_KMS = { 'https://api-dev.trishool.ai': ['https://kms-dev.trishool.ai:8000'] };
+// Our own dstack KMS for each gateway (GetMeta answers its root). An empty list means the gateway
+// runs no KMS of its own: production boxes boot from Phala's KMS only (decided 7 and 13 Dec; no
+// prod dstack KMS at launch, PRODUCTION-SETUP §2.3), so a root that is not Phala's there is an
+// unknown KMS, not "UNKNOWN: no URL given". Other gateways: pass --kms-url.
+export const OWN_KMS = {
+  'https://api-dev.trishool.ai': ['https://kms-dev.trishool.ai:8000'],
+  'https://api.trishool.ai': [],
+};
+// A compose that is no list entry: never equal to a measured hash, so id-4 fails rather than
+// passing unpinned when nothing is published.
+const NOTHING_PUBLISHED = 'none-published';
 
 const TIMEOUT_MS = 120_000;
 const PHALA_REQUIRED = ['id-1', 'id-2', 'id-3', 'id-4'];
@@ -44,14 +54,26 @@ export async function verifyBox(options) {
   const lines = [];
   const result = { gateway: base, model, lines, notes, images: [] };
 
-  let accepted = options.acceptedComposeHashes ?? [];
-  if (accepted.length === 0) {
-    const answer = await fetch(`${base}/v1/public/attestations`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
-    const list = answer.ok ? await answer.json() : { references: [] };
-    accepted = (list.references ?? []).filter((r) => r.approved && typeof r.compose_hash === 'string').map((r) => r.compose_hash.toLowerCase());
-    notes.push(`release pinned to the ${accepted.length} approved compose hash(es) on the platform's public list (${base}/v1/public/attestations): pin your own with --accept-compose to not trust that list`);
+  // The release is followed, not pinned: Trishool's published list, checked by the release line.
+  const given = options.acceptedComposeHashes ?? [];
+  const listUrl = `${base}/v1/public/attestations`;
+  let references;
+  let listError;
+  try {
+    const answer = await fetch(listUrl, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!answer.ok) throw new Error(`HTTP ${answer.status}`);
+    const list = await answer.json();
+    if (!Array.isArray(list.references)) throw new Error('no references[]');
+    references = list.references;
+  } catch (error) {
+    listError = error.message;
   }
+  const accepted = followedHashes(references, given);
+  notes.push(given.length
+    ? `releases: Trishool's list (${listUrl}), narrowed by your --accept-compose to ${accepted.length} compose hash(es)`
+    : `releases: followed from Trishool's list (${listUrl}), ${accepted.length} compose hash(es); no pin needed, the release line checks the box's against it`);
   result.accepted_compose_hashes = accepted;
+  const pinned = accepted.length ? accepted : [NOTHING_PUBLISHED];
 
   // 1. Our report, for our nonce, checked by Phala's verifier. A saved report must come with the
   //    nonce it was asked for: without it nothing shows the report is fresh.
@@ -76,7 +98,7 @@ export async function verifyBox(options) {
   }
   result.server_id = report.trishool?.server_id ?? null;
   log('report: @phala/aci-verifier');
-  const transcript = await transcriptOf(report, nonce, { online: true, acceptedComposeHashes: accepted });
+  const transcript = await transcriptOf(report, nonce, { online: true, acceptedComposeHashes: pinned });
   result.compose_hash = transcript.composeHash ?? null;
   for (const l of transcript.lines) {
     if (l.id === 'id-5') continue;
@@ -88,13 +110,19 @@ export async function verifyBox(options) {
   }
   const phalaOk = PHALA_REQUIRED.every((id) => transcript.lines.some((l) => l.id === id && l.status === 'pass'));
 
+  // The release: on Trishool's list, with its compose text and OS measurements published.
+  const release = checkRelease({ composeHash: transcript.composeHash, quote: report.attestation?.evidence?.quote, references, listError, listUrl, given });
+  lines.push({ id: release.id, title: release.title, status: release.status, detail: release.detail, by: 'trishool-verify' });
+  result.release = { status: release.status, ...release.evidence };
+
   // id-5: the key provider in RTMR3 (authentic once id-1 and id-4 pass) is a KMS we trust.
   const ownKmsUrls = options.ownKmsUrls?.length ? options.ownKmsUrls : OWN_KMS[base] ?? [];
+  const noOwnKms = !options.ownKmsUrls?.length && Array.isArray(OWN_KMS[base]) && OWN_KMS[base].length === 0;
   if (!phalaOk) {
     lines.push({ id: 'id-5', title: 'private-key custody: the key provider measured into RTMR3 is our KMS or a Phala KMS', status: 'fail', detail: 'not checked: id-1..id-4 did not all pass', by: 'trishool-verify' });
   } else {
     log('custody: key providers');
-    const custody = await checkKeyCustody({ report, ownKmsUrls, acceptRoots: options.acceptKmsRoots ?? [], offline: options.kmsOffline ?? false, fetch });
+    const custody = await checkKeyCustody({ report, ownKmsUrls, noOwnKms, acceptRoots: options.acceptKmsRoots ?? [], offline: options.kmsOffline ?? false, fetch });
     lines.push({ ...custody, by: 'trishool-verify' });
     result.custody_evidence = custody.evidence;
   }
@@ -104,7 +132,7 @@ export async function verifyBox(options) {
     lines.push({ id: 'id-6.mlkem', title: 'the channel actually used is bound to the attested keyset', status: 'skip', detail: 'not run: it sends one sealed request, so it needs a box serving now', by: 'trishool-verify' });
   } else {
     log('channel: ML-KEM sealed request');
-    const channel = await checkChannel({ base, model, apiKey, acceptedComposeHashes: accepted, fetch });
+    const channel = await checkChannel({ base, model, apiKey, acceptedComposeHashes: pinned, fetch });
     lines.push({ ...channel.line, by: 'trishool-verify' });
     result.channel_evidence = channel.evidence;
   }
@@ -121,19 +149,26 @@ export async function verifyBox(options) {
     }
   }
 
-  // 4. The images the measured compose pins (id-4 proves the compose), plus the engine the keyset names.
-  if (images) {
-    const compose = report.attestation?.evidence?.app_compose;
-    if (!phalaOk || !compose) {
-      lines.push({ id: 'images', title: 'images against the repo', status: 'fail', detail: !phalaOk ? 'not checked: id-1..id-4 did not all pass' : 'the report has no app_compose', by: 'trishool-verify' });
-    } else {
-      const refs = imagesOfCompose(compose);
-      const engineRef = refs.find((r) => nameOf(r) === 'trishool-engine');
-      const running = report.attestation.workload_keyset?.subject?.engine?.digest;
-      if (engineRef && running && !engineRef.endsWith(`@${running}`)) {
-        refs.push(`${engineRef.split('@')[0]}@${running}`);
-        notes.push(`the keyset names engine ${running}, not the compose's: both are checked`);
-      }
+  // 4. The images the measured compose pins (id-4 proves the compose), plus the engine the keyset
+  //    names. A compose this machine has not seen pass before gets them even under --no-images
+  //    (a new release gets the full proof the first time); only a full pass is remembered.
+  const compose = report.attestation?.evidence?.app_compose;
+  const composeHash = transcript.composeHash ? String(transcript.composeHash).toLowerCase() : undefined;
+  const state = options.state ?? null;
+  result.state_file = state?.path ?? null;
+  if (phalaOk && compose && composeHash) {
+    const refs = imagesOfCompose(compose);
+    const engineRef = refs.find((r) => nameOf(r) === 'trishool-engine');
+    const running = report.attestation.workload_keyset?.subject?.engine?.digest;
+    if (engineRef && running && !engineRef.endsWith(`@${running}`)) {
+      refs.push(`${engineRef.split('@')[0]}@${running}`);
+      notes.push(`the keyset names engine ${running}, not the compose's: both are checked`);
+    }
+    const seen = state?.get(composeHash);
+    const seenAll = Boolean(seen) && refs.every((r) => (seen.images ?? []).includes(r));
+    const releaseName = result.release?.name ?? '(unnamed)';
+    if (images || !seenAll) {
+      result.images_forced = !images;
       const hints = report.attestation.source_provenance?.image_provenance?.images ?? [];
       for (const ref of refs) {
         const digest = ref.split('@')[1];
@@ -153,7 +188,19 @@ export async function verifyBox(options) {
           detail: imageDetail(checked), by: 'trishool-verify',
         });
       }
+      const allPass = result.images.length > 0 && result.images.every((i) => i.status === 'pass');
+      if (!seen) result.new_release = { compose_hash: composeHash, name: result.release?.name ?? null, images: allPass ? 'pass' : 'fail', forced: !images };
+      else if (!images) notes.push(`images: forced for ${releaseName} (${composeHash.slice(0, 8)}): an image the state file has not seen pass`);
+      if (allPass && state) {
+        state.record(composeHash, { name: result.release?.name ?? null, images: [...new Set([...(seen?.images ?? []), ...refs])], passed_at: new Date().toISOString(), gateway: base });
+        result.state_recorded = true;
+      }
+    } else {
+      result.images_forced = false;
+      notes.push(`images: not re-run (--no-images): ${releaseName} (${composeHash.slice(0, 8)}) was rebuilt from source on this machine at ${seen.passed_at} (${state.path})`);
     }
+  } else if (images || phalaOk) {
+    lines.push({ id: 'images', title: 'images against the repo', status: 'fail', detail: !phalaOk ? 'not checked: id-1..id-4 did not all pass' : 'the report has no app_compose', by: 'trishool-verify' });
   }
   return finish();
 
