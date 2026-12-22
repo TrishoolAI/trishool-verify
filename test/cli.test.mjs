@@ -28,3 +28,12 @@ test('--help names the checks plainly, with their ids', () => {
   const out = cli('--help').stdout;
   for (const words of ['Hardware (id-1)', 'Fresh (id-2, id-3)', 'Private (id-6.mlkem)', 'Keys (id-5)', 'Code (id-4, release)', 'GPU (gpu.fresh)', 'Model (weights)', 'Rebuild (image:*)']) assert.ok(out.includes(words), words);
 });
+
+test('a --key-file or --report that cannot be read is a usage error: a plain message, exit 2, no stack trace', () => {
+  for (const flag of ['--key-file', '--report']) {
+    const out = cli('https://api.test', 'm', flag, '/nonexistent/trishool-key.txt', '--nonce', 'a'.repeat(64));
+    assert.equal(out.status, 2, flag);
+    assert.match(out.stderr, new RegExp(`cannot read ${flag} /nonexistent/trishool-key.txt`));
+    assert.doesNotMatch(out.stderr, /at .*\.mjs:\d+|node:internal|Error: ENOENT/);
+  }
+});

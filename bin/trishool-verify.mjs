@@ -95,6 +95,19 @@ function source() {
   return values.repo ? gitSource(values.repo) : githubSource('TrishoolAI/trishool-miner');
 }
 
+// A file named on the command line that cannot be read (or a --report that is not JSON) is a usage
+// error: one plain line and exit 2, never a stack trace. The key file's content is never shown.
+function given(flag, read) {
+  const path = values[flag];
+  try {
+    return read(path);
+  } catch (error) {
+    const why = error.code === 'ENOENT' ? 'no such file' : error.code === 'EACCES' ? 'permission denied' : error.code === 'EISDIR' ? 'it is a directory' : error instanceof SyntaxError ? 'not JSON' : (error.code ?? 'unreadable');
+    console.error(`cannot read --${flag} ${path}: ${why}\n${USAGE}`);
+    process.exit(2);
+  }
+}
+
 const imageOptions = { registry: createRegistry(), source: source(), python: values.python };
 const show = showLine;
 
@@ -139,9 +152,9 @@ if (positionals[0] === 'image') {
   }
   result = await verifyReceipt({
     api, receipt, receiptId,
-    request: values.request ? readFileSync(values.request) : undefined,
+    request: values.request ? given('request', readFileSync) : undefined,
     requestSha256: values['request-sha256'],
-    answer: values.answer ? readFileSync(values.answer) : undefined,
+    answer: values.answer ? given('answer', readFileSync) : undefined,
     acceptedComposeHashes: values['accept-compose'].map((h) => h.toLowerCase().replace(/^0x/, '')),
     ownKmsUrls: values['kms-url'], acceptKmsRoots: values['accept-kms-root'], kmsOffline: values['kms-offline'], log,
   });
@@ -164,8 +177,8 @@ if (positionals[0] === 'image') {
   }
   result = await verifyBox({
     gateway, model,
-    apiKey: values['key-file'] ? readFileSync(values['key-file'], 'utf8').trim() : undefined,
-    savedReport: values.report ? JSON.parse(readFileSync(values.report, 'utf8')) : undefined,
+    apiKey: values['key-file'] ? given('key-file', (path) => readFileSync(path, 'utf8').trim()) : undefined,
+    savedReport: values.report ? given('report', (path) => JSON.parse(readFileSync(path, 'utf8'))) : undefined,
     nonce: values.nonce,
     acceptedComposeHashes: values['accept-compose'].map((h) => h.toLowerCase().replace(/^0x/, '')),
     ownKmsUrls: values['kms-url'], acceptKmsRoots: values['accept-kms-root'], kmsOffline: values['kms-offline'],
