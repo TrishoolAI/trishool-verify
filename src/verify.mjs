@@ -12,6 +12,7 @@ import { checkImage as imageCheck } from './image/check.mjs';
 import { checkKeyCustody as custodyCheck } from './custody.mjs';
 import { checkRelease, followedHashes } from './release.mjs';
 import { named } from './names.mjs';
+import { checkWeights } from './model.mjs';
 
 // Our own dstack KMS for each gateway (GetMeta answers its root). An empty list means the gateway
 // runs no KMS of its own: production boxes boot from Phala's KMS only (decided 7 and 13 Dec; no
@@ -59,6 +60,7 @@ export async function verifyBox(options) {
   const given = options.acceptedComposeHashes ?? [];
   const listUrl = `${base}/v1/public/attestations`;
   let references;
+  let publicList = {};
   let listError;
   try {
     const answer = await fetch(listUrl, { signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -66,6 +68,7 @@ export async function verifyBox(options) {
     const list = await answer.json();
     if (!Array.isArray(list.references)) throw new Error('no references[]');
     references = list.references;
+    publicList = list;
   } catch (error) {
     listError = error.message;
   }
@@ -149,6 +152,15 @@ export async function verifyBox(options) {
       result.gpu_evidence = line.evidence;
     }
   }
+
+  // Model (weights): the weights hash the proven keyset names = the published one (the website's Model row).
+  const weights = checkWeights({
+    subject: report.attestation?.workload_keyset?.subject, serverId: result.server_id,
+    models: publicList.models, boxes: publicList.boxes, listError, keysetProven: phalaOk,
+  });
+  lines.push({ ...weights, by: 'trishool-verify' });
+  result.weights = { status: weights.status, ...weights.evidence };
+  delete lines[lines.length - 1].evidence;
 
   // 4. The images the measured compose pins (id-4 proves the compose), plus the engine the keyset
   //    names. A compose this machine has not seen pass before gets them even under --no-images

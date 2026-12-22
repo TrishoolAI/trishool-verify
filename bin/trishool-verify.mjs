@@ -45,6 +45,7 @@ in the website's order:
   Keys (id-5)                the box's private keys come from a key service we name (our KMS or Phala's)
   Code (id-4, release)       the code that booted is measured, and is a release on Trishool's published list
   GPU (gpu.fresh)            NVIDIA signed a fresh report over your nonce, for the GPUs the box booted with
+  Model (weights)            the weights hash in the proof is the published one for this model on this box type
   Rebuild (image:*)          each image the box runs rebuilds from Trishool's public source
 Receipts add Signed (receipt.format, receipt.signature, receipt.key), Model (receipt.weights) and
 Your bytes (receipt.request, receipt.answer); their Code includes receipt.release. ZDR rests on Code.

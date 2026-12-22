@@ -33,12 +33,14 @@ const QUOTE = (() => {
 })();
 const published = (over = {}) => ({ name: 'box-rel-1', state: 'live', compose_hash: COMPOSE_HASH, app_compose: COMPOSE, ...OS, approved: true, retired_at: null, compose_match: 'exact', ...over });
 
-function report({ engine = D('e') } = {}) {
+const MANIFEST = 'b'.repeat(64);
+const MODEL_RELEASE = 'mr-1';
+function report({ engine = D('e'), subject = { manifest_hash: MANIFEST, model_release_id: MODEL_RELEASE } } = {}) {
   return {
     api_version: 'aci/1',
     workload_keyset_digest: D('k'),
     attestation: {
-      workload_keyset: { subject: { engine: { digest: engine } } },
+      workload_keyset: { subject: { engine: { digest: engine }, ...subject } },
       evidence: { app_compose: COMPOSE, quote: QUOTE, nvidia: {} },
       source_provenance: { image_provenance: { images: [{ digest: D('a'), repo_commit: 'abc1234', dockerfile: 'image/agent.Dockerfile', build_args: null }] } },
     },
@@ -46,14 +48,17 @@ function report({ engine = D('e') } = {}) {
   };
 }
 
-function parts({ fail = {}, engine, references = [published(), { compose_hash: 'c2', state: 'retired', retired_at: '2026-12-01T00:00:00Z', approved: false }, { compose_hash: null, state: 'upcoming', approved: true }], listStatus = 200 } = {}) {
+const MODELS = [{ model_release_id: MODEL_RELEASE, model_id: 'm', box_manifests: [{ box_type: '1xH200', manifest_hash: MANIFEST }, { box_type: 'cpu', manifest_hash: 'c'.repeat(64) }] }];
+const BOXES = [{ box_id: 'box-1', box_type: '1xH200' }];
+function parts({ fail = {}, engine, subject, models = MODELS, boxes = BOXES, references = [published(), { compose_hash: 'c2', state: 'retired', retired_at: '2026-12-01T00:00:00Z', approved: false }, { compose_hash: null, state: 'upcoming', approved: true }], listStatus = 200 } = {}) {
+  const reportOpts = subject === undefined ? { engine } : { engine, subject };
   const calls = { images: [], gpu: 0, channel: 0 };
   const phala = ['id-1', 'id-2', 'id-3', 'id-4'].map((id) => ({ id, title: id, status: fail[id] ? 'fail' : 'pass' }));
   return {
     calls,
     fetch: async (url) => {
-      if (url.includes('/v1/public/attestations')) return listStatus === 200 ? Response.json({ references }) : new Response('down', { status: listStatus });
-      return new Response(JSON.stringify(report({ engine })), { headers: { 'content-type': 'application/json' } });
+      if (url.includes('/v1/public/attestations')) return listStatus === 200 ? Response.json({ references, models, boxes }) : new Response('down', { status: listStatus });
+      return new Response(JSON.stringify(report(reportOpts)), { headers: { 'content-type': 'application/json' } });
     },
     transcriptOf: async () => ({ lines: [...phala, { id: 'id-5', title: 'custody', status: 'skip' }, { id: 'id-6', title: 'channel', status: 'fail' }], composeHash: COMPOSE_HASH, verification: { workloadKeysetDigest: D('k') } }),
     checkChannel: async (o) => { calls.channel += 1; calls.channelCompose = o.acceptedComposeHashes; return { line: { id: 'id-6.mlkem', title: 'mlkem', status: fail.mlkem ? 'fail' : 'pass' }, evidence: {} }; },
@@ -281,6 +286,55 @@ test('every line has its plain name, and the lines come in the website\'s order 
 
   assert.ok(result.lines.every((l) => typeof l.name === 'string' && l.name.length > 0));
   assert.deepEqual(result.lines.map((l) => l.id).slice(0, 8), ['id-1', 'id-2', 'id-3', 'id-6.mlkem', 'id-6', 'id-5', 'id-4', 'release']);
-  assert.deepEqual(result.lines.map((l) => l.name).slice(0, 9), ['Hardware', 'Fresh', 'Fresh', 'Private', 'Private', 'Keys', 'Code', 'Code', 'GPU']);
-  assert.ok(result.lines.slice(9).every((l) => l.name === 'Rebuild'));
+  assert.deepEqual(result.lines.map((l) => l.name).slice(0, 10), ['Hardware', 'Fresh', 'Fresh', 'Private', 'Private', 'Keys', 'Code', 'Code', 'GPU', 'Model']);
+  assert.ok(result.lines.slice(10).every((l) => l.name === 'Rebuild'));
+});
+
+// Model (weights), as the website's Check now Model row: the weights hash in the proven keyset
+// (subject.manifest_hash) = the published manifest for the keyset's model release and this box's type.
+
+test('Model: the proof\'s weights hash is the published one for this box type: PASS, after GPU', async () => {
+  const result = await run(parts(), { gpu: 'fresh' });
+
+  const model = line(result, 'weights');
+  assert.equal(model.status, 'pass');
+  assert.equal(model.name, 'Model');
+  assert.match(model.detail, /bbbbbbbbbbbb… = the published manifest for m on 1xH200/);
+  assert.equal(result.lines.indexOf(model), result.lines.findIndex((l) => l.id === 'gpu.fresh') + 1);
+  assert.equal(result.verified, true);
+});
+
+test('Model: a weights hash that is not the published one fails, and so does the verdict', async () => {
+  const result = await run(parts({ subject: { manifest_hash: 'd'.repeat(64), model_release_id: MODEL_RELEASE } }));
+
+  assert.equal(line(result, 'weights').status, 'fail');
+  assert.match(line(result, 'weights').detail, /dddddddddddd… is not the published manifest/);
+  assert.equal(result.verified, false);
+});
+
+test('Model: another box type\'s manifest, a model release not on the list, or a box not on the list: fail', async () => {
+  for (const p of [
+    parts({ boxes: [{ box_id: 'box-1', box_type: 'cpu' }] }),
+    parts({ models: [] }),
+    parts({ boxes: [] }),
+  ]) {
+    const result = await run(p);
+    assert.equal(line(result, 'weights').status, 'fail');
+    assert.equal(result.verified, false);
+  }
+});
+
+test('Model: no weights hash in the proof is said plainly and is N/A, as the website shows it (not counted)', async () => {
+  const result = await run(parts({ subject: {} }));
+
+  assert.equal(line(result, 'weights').status, 'n/a');
+  assert.match(line(result, 'weights').detail, /the proof names no weights hash/);
+  assert.equal(result.verified, true);
+});
+
+test('Model: not checked when Hardware, Fresh and Code did not pass (the keyset is not proven)', async () => {
+  const result = await run(parts({ fail: { 'id-2': true } }));
+
+  assert.equal(line(result, 'weights').status, 'fail');
+  assert.match(line(result, 'weights').detail, /not checked/);
 });
