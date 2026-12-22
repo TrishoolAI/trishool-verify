@@ -3,7 +3,10 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { verifyBox, imagesOfCompose } from '../src/verify.mjs';
+import { memoryState } from '../src/seen.mjs';
+import { osOfQuote } from '../src/release.mjs';
 
 const D = (c) => `sha256:${c.repeat(64)}`;
 const COMPOSE = JSON.stringify({
@@ -20,29 +23,39 @@ const COMPOSE = JSON.stringify({
   ].join('\n'),
 });
 
+const COMPOSE_HASH = createHash('sha256').update(COMPOSE).digest('hex');
+// A TDX v4 quote's bytes, with MRTD and RTMR0..2 at their offsets (the rest zero).
+const OS = { mrtd: '1'.repeat(96), rtmr0: '2'.repeat(96), rtmr1: '3'.repeat(96), rtmr2: '4'.repeat(96) };
+const QUOTE = (() => {
+  const bytes = Buffer.alloc(632);
+  for (const [name, at] of Object.entries({ mrtd: 184, rtmr0: 376, rtmr1: 424, rtmr2: 472 })) Buffer.from(OS[name], 'hex').copy(bytes, at);
+  return bytes.toString('hex');
+})();
+const published = (over = {}) => ({ name: 'box-rel-1', state: 'live', compose_hash: COMPOSE_HASH, app_compose: COMPOSE, ...OS, approved: true, retired_at: null, compose_match: 'exact', ...over });
+
 function report({ engine = D('e') } = {}) {
   return {
     api_version: 'aci/1',
     workload_keyset_digest: D('k'),
     attestation: {
       workload_keyset: { subject: { engine: { digest: engine } } },
-      evidence: { app_compose: COMPOSE, nvidia: {} },
+      evidence: { app_compose: COMPOSE, quote: QUOTE, nvidia: {} },
       source_provenance: { image_provenance: { images: [{ digest: D('a'), repo_commit: 'abc1234', dockerfile: 'image/agent.Dockerfile', build_args: null }] } },
     },
     trishool: { server_id: 'box-1' },
   };
 }
 
-function parts({ fail = {}, engine } = {}) {
+function parts({ fail = {}, engine, references = [published(), { compose_hash: 'c2', state: 'retired', retired_at: '2026-12-01T00:00:00Z', approved: false }, { compose_hash: null, state: 'upcoming', approved: true }], listStatus = 200 } = {}) {
   const calls = { images: [], gpu: 0, channel: 0 };
   const phala = ['id-1', 'id-2', 'id-3', 'id-4'].map((id) => ({ id, title: id, status: fail[id] ? 'fail' : 'pass' }));
   return {
     calls,
     fetch: async (url) => {
-      if (url.includes('/v1/public/attestations')) return Response.json({ references: [{ compose_hash: 'c1', approved: true }, { compose_hash: 'c2', approved: false }, { compose_hash: null, approved: true }] });
+      if (url.includes('/v1/public/attestations')) return listStatus === 200 ? Response.json({ references }) : new Response('down', { status: listStatus });
       return new Response(JSON.stringify(report({ engine })), { headers: { 'content-type': 'application/json' } });
     },
-    transcriptOf: async () => ({ lines: [...phala, { id: 'id-5', title: 'custody', status: 'skip' }, { id: 'id-6', title: 'channel', status: 'fail' }], composeHash: 'c1', verification: { workloadKeysetDigest: D('k') } }),
+    transcriptOf: async () => ({ lines: [...phala, { id: 'id-5', title: 'custody', status: 'skip' }, { id: 'id-6', title: 'channel', status: 'fail' }], composeHash: COMPOSE_HASH, verification: { workloadKeysetDigest: D('k') } }),
     checkChannel: async (o) => { calls.channel += 1; calls.channelCompose = o.acceptedComposeHashes; return { line: { id: 'id-6.mlkem', title: 'mlkem', status: fail.mlkem ? 'fail' : 'pass' }, evidence: {} }; },
     checkFreshGpu: async () => { calls.gpu += 1; return { id: 'gpu.fresh', title: 'gpu', status: fail.gpu ? 'fail' : 'pass' }; },
     checkKeyCustody: async () => ({ id: 'id-5', title: 'custody', status: fail.custody ? 'fail' : 'pass', evidence: {} }),
@@ -69,13 +82,138 @@ test('NOT VERIFIED when the ML-KEM channel, the fresh GPUs, an image or key cust
   }
 });
 
-test('without --accept-compose the approved hashes come from the platform list, and the table says so', async () => {
+test('without --accept-compose the release is followed from the published list (retired left out), and the table says so', async () => {
   const p = parts();
 
   const result = await run(p);
 
-  assert.deepEqual(p.calls.channelCompose, ['c1']);
-  assert.match(result.notes.join(' '), /platform's public list/);
+  assert.deepEqual(p.calls.channelCompose, [COMPOSE_HASH]);
+  assert.match(result.notes.join(' '), /followed from Trishool's list/);
+});
+
+const line = (result, id) => result.lines.find((l) => l.id === id);
+
+test('release: a published release with its compose text and OS measurements passes', async () => {
+  const result = await run(parts());
+
+  assert.equal(line(result, 'release').status, 'pass');
+  assert.match(line(result, 'release').detail, /box-rel-1 \(\w{8}, live\)/);
+  assert.equal(result.release.name, 'box-rel-1');
+  assert.equal(result.verified, true);
+});
+
+test('release: a box on a retired release fails, saying it is not on the list', async () => {
+  const result = await run(parts({ references: [published({ state: 'retired', retired_at: '2026-12-20T00:00:00Z' })] }));
+
+  assert.equal(line(result, 'release').status, 'fail');
+  assert.match(line(result, 'release').detail, /not on Trishool's list: taken off 2026-12-20/);
+  assert.equal(result.verified, false);
+});
+
+test('release: a compose that is not published fails; id-4 is given a list it cannot match, never none', async () => {
+  let pinned;
+  const p = parts({ references: [published({ compose_hash: 'f'.repeat(64) })] });
+  const transcriptOf = p.transcriptOf;
+  p.transcriptOf = async (r, n, o) => { pinned = o.acceptedComposeHashes; return transcriptOf(r, n, o); };
+
+  const result = await run(p);
+
+  assert.match(line(result, 'release').detail, /is not on Trishool's list/);
+  assert.equal(result.verified, false);
+  const empty = parts({ references: [] });
+  empty.transcriptOf = async (r, n, o) => { pinned = o.acceptedComposeHashes; return transcriptOf(r, n, o); };
+  await run(empty);
+  assert.equal(pinned.length, 1);
+  assert.notEqual(pinned[0], COMPOSE_HASH);
+});
+
+test('release: published compose text that does not hash to the measured compose fails; none published fails "not in full"', async () => {
+  const wrong = await run(parts({ references: [published({ app_compose: `${COMPOSE} ` })] }));
+  assert.equal(line(wrong, 'release').status, 'fail');
+  assert.match(line(wrong, 'release').detail, /not published in full: the published app_compose hashes to/);
+
+  const none = await run(parts({ references: [published({ app_compose: null })] }));
+  assert.match(line(none, 'release').detail, /release not published in full: .* no app_compose/);
+});
+
+test('release: an MRTD that differs from the published one fails, naming it', async () => {
+  const result = await run(parts({ references: [published({ mrtd: '9'.repeat(96) })] }));
+
+  assert.equal(line(result, 'release').status, 'fail');
+  assert.match(line(result, 'release').detail, /OS differs from the published release: MRTD box 111111111111… ≠ published 999999999999…/);
+  assert.equal(result.verified, false);
+});
+
+test('release: an unreadable list fails the release line', async () => {
+  const result = await run(parts({ listStatus: 503 }));
+
+  assert.match(line(result, 'release').detail, /could not read Trishool's list .*HTTP 503/);
+  assert.equal(result.verified, false);
+});
+
+test('release: a recipe-admitted box (its own measured compose published as live) passes and says how', async () => {
+  const result = await run(parts({ references: [published({ approved: true, compose_match: 'recipe', compose_reference: 'settings recipe 1' })] }));
+
+  assert.match(line(result, 'release').detail, /admitted by recipe: settings recipe 1/);
+});
+
+test('--accept-compose still narrows: a published release you did not name fails, one you named passes', async () => {
+  const other = parts();
+  const narrowed = await run(other, { acceptedComposeHashes: ['a'.repeat(64)] });
+  assert.match(line(narrowed, 'release').detail, /not in your --accept-compose list/);
+  assert.deepEqual(narrowed.accepted_compose_hashes, []);
+  assert.equal(narrowed.verified, false);
+
+  const named = parts();
+  const ok = await run(named, { acceptedComposeHashes: [COMPOSE_HASH] });
+  assert.equal(ok.verified, true);
+  assert.deepEqual(named.calls.channelCompose, [COMPOSE_HASH]);
+  assert.match(ok.notes.join(' '), /narrowed by your --accept-compose/);
+});
+
+test('first-seen release: images run under --no-images and the pass is remembered; the next quick run skips them', async () => {
+  const state = memoryState();
+  const first = parts();
+  const one = await run(first, { images: false, state });
+
+  assert.equal(first.calls.images.length, 3);
+  assert.equal(one.images_forced, true);
+  assert.deepEqual(one.new_release, { compose_hash: COMPOSE_HASH, name: 'box-rel-1', images: 'pass', forced: true });
+  assert.ok(state.composes[COMPOSE_HASH].images.length === 3);
+  assert.equal(one.verified, true);
+
+  const second = parts();
+  const two = await run(second, { images: false, state });
+  assert.equal(second.calls.images.length, 0);
+  assert.equal(two.new_release, undefined);
+  assert.match(two.notes.join(' '), /not re-run \(--no-images\): box-rel-1/);
+  assert.equal(two.verified, true);
+});
+
+test('a seen release with an image the state file has not seen (keyset engine) runs the images again', async () => {
+  const state = memoryState();
+  await run(parts(), { images: false, state });
+  const p = parts({ engine: D('f') });
+
+  await run(p, { images: false, state });
+
+  assert.equal(p.calls.images.length, 4);
+});
+
+test('a failing image check is not remembered: the next --no-images run checks again', async () => {
+  const state = memoryState();
+  const one = await run(parts({ fail: { image: true } }), { images: false, state });
+  assert.equal(one.new_release.images, 'fail');
+  assert.equal(state.composes[COMPOSE_HASH], undefined);
+  assert.equal(one.verified, false);
+
+  const p = parts();
+  await run(p, { images: false, state });
+  assert.equal(p.calls.images.length, 3);
+});
+
+test('quotes: MRTD and RTMR0..2 are read at the TDX v4 offsets', () => {
+  assert.deepEqual(osOfQuote(QUOTE), OS);
 });
 
 test('the images checked are the measured compose\'s, once each; training is built on the compose\'s engine', async () => {

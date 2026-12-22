@@ -86,6 +86,7 @@ const iso = (ms) => new Date(ms).toISOString().replace('.000Z', 'Z');
 
 /**
  * Options: api (base URL); receipt (the object) or receiptId; request, answer (Buffers, optional);
+ * requestSha256 (hex: a request hash given by whoever sent it, in place of the body);
  * acceptedComposeHashes, ownKmsUrls, acceptKmsRoots, kmsOffline as the box check takes them.
  * fetch, verifyQuote, verifyComposeMeasurement and checkKeyCustody are injectable for tests.
  */
@@ -225,7 +226,7 @@ export async function verifyReceipt(options) {
   let accepted = options.acceptedComposeHashes ?? [];
   if (accepted.length === 0) {
     accepted = refs.filter((r) => r.approved && typeof r.compose_hash === 'string').map((r) => r.compose_hash.toLowerCase());
-    notes.push(`compose pinned to the ${accepted.length} approved hash(es) on ${base}/v1/public/attestations: pin your own with --accept-compose to not trust that list`);
+    notes.push(`compose checked against the ${accepted.length} approved hash(es) on Trishool's list (${base}/v1/public/attestations); --accept-compose narrows it`);
   }
 
   // id-4: the event log replays to the quote's RTMR3 and names an accepted compose.
@@ -250,6 +251,7 @@ export async function verifyReceipt(options) {
     log('custody: key providers');
     const custody = await checkKeyCustody({
       report, fetch, ownKmsUrls: options.ownKmsUrls?.length ? options.ownKmsUrls : OWN_KMS[base] ?? [],
+      noOwnKms: !options.ownKmsUrls?.length && Array.isArray(OWN_KMS[base]) && OWN_KMS[base].length === 0,
       acceptRoots: options.acceptKmsRoots ?? [], offline: options.kmsOffline ?? false,
     });
     add('id-5', custody.title, custody.status, custody.detail);
@@ -278,12 +280,16 @@ export async function verifyReceipt(options) {
           : `${short(wanted)} is published for ${model.model_id} (${model.state}); the box reported the same at attestation`);
 
   // receipt.request / receipt.answer: only with the bytes the caller kept.
-  if (options.request !== undefined) {
+  if (options.requestSha256 !== undefined) {
+    const want = String(options.requestSha256).toLowerCase().replace(/^(0x|sha256:)/, '');
+    add('receipt.request', 'req_sha256 is the request hash you were given (e.g. a proxy\'s x-trishool-request-sha256)', want === receipt.req_sha256 ? 'pass' : 'fail',
+      want === receipt.req_sha256 ? `${short(want)} matches` : `you gave ${short(want)}, the receipt binds ${short(receipt.req_sha256)}`);
+  } else if (options.request !== undefined) {
     const got = await sha256Hex(new Uint8Array(options.request));
     add('receipt.request', `req_sha256 is the SHA-256 of your request body${receipt.e2ee ? ' (the plaintext JSON you sealed)' : ''}`, got === receipt.req_sha256 ? 'pass' : 'fail',
       got === receipt.req_sha256 ? `${short(got)} matches` : `your file hashes to ${short(got)}, the receipt binds ${short(receipt.req_sha256)}`);
   } else {
-    add('receipt.request', 'req_sha256 is your request body', 'skip', 'not run: pass --request <file> with the exact body you sent');
+    add('receipt.request', 'req_sha256 is your request body', 'skip', 'not run: pass --request <file> with the exact body you sent, or --request-sha256 <hex>');
   }
   if (options.answer !== undefined) {
     const { hash, read_as: readAs } = await answerHashOf(options.answer);
