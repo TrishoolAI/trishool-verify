@@ -133,6 +133,25 @@ test('the real dev receipt: every line passes, with the compose replayed for rea
   assert.equal(result.verified, true);
 });
 
+// VarKrishin, 22 Dec ("align receipts too"): Intel firmware is information. An OutOfDate quote passes Hardware with
+// the status noted, as the platform's receipt check and the proxy do; a quote that does not hold still fails.
+test('a receipt from a box on OutOfDate firmware: Hardware passes and notes the TCB status', async () => {
+  const verifyQuote = async (report) => (report.attestation.report_data === dev.attestation.attestation_id ? { ok: true, status: 'OutOfDate' } : { ok: false, detail: 'no' });
+  const result = await verifyReceipt(fakes({ verifyQuote }));
+  const hardware = result.lines.find((l) => l.id === 'id-1');
+
+  assert.equal(hardware.status, 'pass');
+  assert.match(hardware.detail, /\(TCB OutOfDate\)/);
+  assert.equal(result.verified, true);
+});
+
+test('a receipt whose quote does not hold still fails Hardware', async () => {
+  const result = await verifyReceipt(fakes({ verifyQuote: async () => ({ ok: false, detail: 'TCB status is invalid: Revoked' }) }));
+
+  assert.equal(status(result)['id-1'], 'fail');
+  assert.equal(result.verified, false);
+});
+
 test('a saved receipt file is checked the same as one read by id', async () => {
   const result = await verifyReceipt(fakes({ receiptId: undefined, receipt: structuredClone(dev.receipt) }));
 

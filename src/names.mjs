@@ -10,7 +10,7 @@ export const NAMES = [
   { name: 'Signed', ids: ['receipt.format', 'receipt.signature', 'receipt.key'], meaning: "the receipt is well formed and signed by the attested box's key" },
   { name: 'Hardware', ids: ['id-1'], meaning: "a real Intel TDX machine: the quote chains to Intel's root" },
   { name: 'Fresh', ids: ['id-2', 'id-3'], meaning: "the proof names our nonce and the box's keys, and the keys are still in force" },
-  { name: 'Private', ids: ['id-6.mlkem', 'id-6'], meaning: 'only this box could read our request (ML-KEM, sealed to the proven key)' },
+  { name: 'Private', ids: ['id-6.mlkem', 'id-6'], meaning: 'End to End Encrypted (ML-KEM, sealed to the proven key; only this box opens it)' },
   { name: 'Keys', ids: ['id-5'], meaning: "the box's private keys come from a key service we name (our KMS or Phala's)" },
   { name: 'Code', ids: ['id-4', 'release', 'receipt.release'], meaning: "the code that booted is measured into the quote and is a release on Trishool's published list" },
   { name: 'ZDR', ids: [], meaning: 'no request logging: rests on Code (no line of its own)' },

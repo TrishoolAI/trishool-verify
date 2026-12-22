@@ -6,10 +6,10 @@ service, the image registries, and this repository).
 
 | Name | Line | What it proves | By |
 |---|---|---|---|
-| Hardware | `id-1` | the TDX quote verifies to Intel's root and binds `report_data` | `@phala/aci-verifier` |
+| Hardware | `id-1` | the TDX quote verifies to Intel's root and binds `report_data`. Intel firmware (TCB status) is shown, e.g. `TCB OutOfDate`, never a failure, here and in receipts | `@phala/aci-verifier` |
 | Fresh | `id-2` | the keyset → digest → statement → `report_data`, recomputed for **our** nonce | `@phala/aci-verifier` |
 | Fresh | `id-3` | the keyset has not expired | `@phala/aci-verifier` |
-| Private | `id-6.mlkem` | one real sealed chat to the attested ML-KEM-768 key: the box that answered opened it with that key, and its signed receipt binds this request and answer | this tool |
+| Private | `id-6.mlkem` | End to End Encrypted: one real sealed chat to the attested ML-KEM-768 key: the box that answered opened it with that key, and its signed receipt binds this request and answer | this tool |
 | Private | `id-6` | Phala's channel check knows TLS and X25519 only: shown as `N/A` | `@phala/aci-verifier` |
 | Keys | `id-5` | key custody: the key provider measured into RTMR3 (the `key-provider` event) is a KMS we trust: our own dstack KMS, or one on Phala's public KMS list. See [Key custody](#key-custody-id-5) | this tool |
 | Code | `id-4` | the running compose is measured into RTMR3 and is on Trishool's published list | `@phala/aci-verifier` |
@@ -79,9 +79,7 @@ The box's release is followed from Trishool's public list, `GET <gateway>/v1/pub
 (`references[]`), and checked, not trusted:
 
 1. the compose hash measured into RTMR3 is on the list (an entry marked `retired` is not: it fails as
-   "not on Trishool's list"). A box admitted by recipe (a compose that matches a listed release
-   with only harmless fields changed) is on the list too: its own measured compose is published as a
-   `live` entry with `compose_match: recipe`, and the line says so;
+   "not on Trishool's list");
 2. that entry publishes `app_compose`, and its SHA-256 is the measured compose hash (otherwise:
    "release not published in full");
 3. the box's MRTD and RTMR0..2, read from the verified quote, equal the entry's;

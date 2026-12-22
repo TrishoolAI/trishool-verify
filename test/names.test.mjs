@@ -17,6 +17,10 @@ test('every check id has its plain name', () => {
   );
 });
 
+test('Private reads End to End Encrypted (VarKrishin, 22 Dec), as the website\'s row does', () => {
+  assert.match(NAMES.find((n) => n.name === 'Private').meaning, /^End to End Encrypted/);
+});
+
 test('an id with no name keeps its id as the name (never dropped)', () => {
   assert.equal(nameOf('something-new'), 'something-new');
 });
