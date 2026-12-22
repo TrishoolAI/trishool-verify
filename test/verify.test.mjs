@@ -35,13 +35,13 @@ const published = (over = {}) => ({ name: 'box-rel-1', state: 'live', compose_ha
 
 const MANIFEST = 'b'.repeat(64);
 const MODEL_RELEASE = 'mr-1';
-function report({ engine = D('e'), subject = { manifest_hash: MANIFEST, model_release_id: MODEL_RELEASE } } = {}) {
+function report({ engine = D('e'), subject = { manifest_hash: MANIFEST, model_release_id: MODEL_RELEASE }, quote = QUOTE } = {}) {
   return {
     api_version: 'aci/1',
     workload_keyset_digest: D('k'),
     attestation: {
       workload_keyset: { subject: { engine: { digest: engine }, ...subject } },
-      evidence: { app_compose: COMPOSE, quote: QUOTE, nvidia: {} },
+      evidence: { app_compose: COMPOSE, quote, nvidia: {} },
       source_provenance: { image_provenance: { images: [{ digest: D('a'), repo_commit: 'abc1234', dockerfile: 'image/agent.Dockerfile', build_args: null }] } },
     },
     trishool: { server_id: 'box-1' },
@@ -50,8 +50,8 @@ function report({ engine = D('e'), subject = { manifest_hash: MANIFEST, model_re
 
 const MODELS = [{ model_release_id: MODEL_RELEASE, model_id: 'm', box_manifests: [{ box_type: '1xH200', manifest_hash: MANIFEST }, { box_type: 'cpu', manifest_hash: 'c'.repeat(64) }] }];
 const BOXES = [{ box_id: 'box-1', box_type: '1xH200' }];
-function parts({ fail = {}, engine, subject, models = MODELS, boxes = BOXES, references = [published(), { compose_hash: 'c2', state: 'retired', retired_at: '2026-12-01T00:00:00Z', approved: false }, { compose_hash: null, state: 'upcoming', approved: true }], listStatus = 200 } = {}) {
-  const reportOpts = subject === undefined ? { engine } : { engine, subject };
+function parts({ fail = {}, engine, subject, quote, models = MODELS, boxes = BOXES, references = [published(), { compose_hash: 'c2', state: 'retired', retired_at: '2026-12-01T00:00:00Z', approved: false }, { compose_hash: null, state: 'upcoming', approved: true }], listStatus = 200 } = {}) {
+  const reportOpts = { ...(subject === undefined ? { engine } : { engine, subject }), ...(quote ? { quote } : {}) };
   const calls = { images: [], gpu: 0, channel: 0 };
   const phala = ['id-1', 'id-2', 'id-3', 'id-4'].map((id) => ({ id, title: id, status: fail[id] ? 'fail' : 'pass' }));
   return {
@@ -78,6 +78,30 @@ test('NOT VERIFIED when a Phala check fails, and nothing that leans on it passes
   assert.equal(result.verified, false);
   assert.equal(result.lines.find((l) => l.id === 'gpu.fresh').status, 'fail');
   assert.equal(p.calls.gpu, 0);
+});
+
+// A box in TDX debug mode: Hardware fails even when the quote verifies (the website's and platform's rule).
+test('NOT VERIFIED when the box runs in TDX debug mode: Hardware fails in plain words, and nothing leans on it', async () => {
+  const debug = Buffer.from(QUOTE, 'hex');
+  debug.writeUInt16LE(4, 0);
+  debug[168] |= 0x01;
+  const p = parts({ quote: debug.toString('hex') });
+
+  const result = await run(p, { gpu: 'fresh' });
+
+  assert.equal(result.lines.find((l) => l.id === 'id-1').status, 'fail');
+  assert.equal(result.lines.find((l) => l.id === 'id-1').detail, "TDX debug mode is on: the host can read the box's memory");
+  assert.equal(p.calls.gpu, 0);
+  assert.equal(result.verified, false);
+});
+
+test('the same quote with debug off: Hardware passes and the box verifies', async () => {
+  const normal = Buffer.from(QUOTE, 'hex');
+  normal.writeUInt16LE(4, 0);
+  const result = await run(parts({ quote: normal.toString('hex') }), { gpu: 'fresh' });
+
+  assert.equal(result.lines.find((l) => l.id === 'id-1').status, 'pass');
+  assert.equal(result.verified, true);
 });
 
 test('NOT VERIFIED when the ML-KEM channel, the fresh GPUs, an image or key custody fails', async () => {

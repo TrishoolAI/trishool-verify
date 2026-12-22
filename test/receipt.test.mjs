@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { checkReceiptSignature } from '../src/mlkem/receipt.mjs';
+import { debugQuote } from './support/debug-quote.mjs';
 import { verifyReceipt, formatProblem, reportDataOf, answerHashOf } from '../src/receipt.mjs';
 
 const read = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
@@ -143,6 +144,17 @@ test('a receipt from a box on OutOfDate firmware: Hardware passes and notes the 
   assert.equal(hardware.status, 'pass');
   assert.match(hardware.detail, /\(TCB OutOfDate\)/);
   assert.equal(result.verified, true);
+});
+
+// A box in TDX debug mode: the quote step fails, as the platform's receipt check does on debug_td.
+test('a receipt from a box in TDX debug mode fails Hardware, in plain words, and does not verify', async () => {
+  const result = await verifyReceipt(fakes({ fetch: api((d) => ((d.evidence.evidence.cpu.quote = debugQuote(d.evidence.evidence.cpu.quote)), d)) }));
+  const hardware = result.lines.find((l) => l.id === 'id-1');
+
+  assert.equal(hardware.status, 'fail');
+  assert.equal(hardware.detail, "TDX debug mode is on: the host can read the box's memory");
+  assert.equal(status(result)['id-5'], 'fail');
+  assert.equal(result.verified, false);
 });
 
 test('a receipt whose quote does not hold still fails Hardware', async () => {
