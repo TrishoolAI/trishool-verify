@@ -14,7 +14,7 @@ service, the image registries, and this repository).
 | Keys | `id-5` | key custody: the key provider measured into RTMR3 (the `key-provider` event) is a KMS we trust: our own dstack KMS, or one on Phala's public KMS list. See [Key custody](#key-custody-id-5) | this tool |
 | Code | `id-4` | the running compose is measured into RTMR3 and is on Trishool's published list | `@phala/aci-verifier` |
 | Code | `release` | that release is on Trishool's published list, in full: its `app_compose` is published and hashes to the measured compose, and the box's MRTD and RTMR0..2 equal the published ones. See [Releases](#releases-no-pinning) | this tool |
-| GPU | `gpu.fresh` | with `--gpu fresh`: NVIDIA signed the GPUs' evidence over a nonce derived from ours (NRAS v3, ES384 under NVIDIA's JWKS), and they are the same GPUs as the boot record measured into RTMR3: the UEIDs NVIDIA signed must equal the boot record's (shown as `same GPU as the boot record: PASS`; `--json` has both lists). On a CPU box it is `N/A`, not a failure: only when the measured boot has no GPU record (no `gpu-attestation` event in RTMR3), the measured compose reserves no GPU, and the box offers no GPU evidence | this tool |
+| GPU | `gpu.fresh` | with `--gpu fresh`: NVIDIA signed the GPUs' evidence over a nonce derived from ours (NRAS v3, ES384 under NVIDIA's JWKS), and they are the same GPUs as the boot record measured into RTMR3: the UEIDs NVIDIA signed must equal the boot record's (shown as `same GPU as the boot record: PASS`; `--json` has both lists). On a CPU box it is `N/A`, not a failure: only when the measured boot has no GPU record (no `gpu-attestation` event in RTMR3), the measured compose reserves no GPU, and the box offers no GPU evidence. A multi-GPU box on Protected PCIe boots with dstack's GPU policy exactly `{"attest_gpu":false}` (measured in RTMR3, right after `compose-hash`) and so has no boot record: there every GPU must pass NVIDIA for our nonce, once each, and be exactly the GPUs (count and UEIDs) Trishool's list publishes for this box from its join proof, which NVIDIA passed. That rests on the platform's join proof, as the website's GPU row does; it is tested on a constructed 8-GPU fixture only, not yet on a live multi-GPU box | this tool |
 | Model | `weights` | the weights hash the proven keyset names (`subject.manifest_hash`) is the one Trishool publishes for that model release on this box's type (`/v1/public/attestations`: `models[].box_manifests[]`, and the box's `box_type` in `boxes[]`), as the website's Check now Model row checks it. A keyset with no weights hash is `N/A` (the website shows "No weights hash"); a model release or box not on the list fails. `--json` has a `weights` object | this tool |
 | Rebuild | `image:<name>` | each image the measured compose pins (and the engine the keyset names) is what its Dockerfile builds at the commit: see below. A release this machine has not seen before always gets this check, even with `--no-images` | this tool |
 
@@ -34,7 +34,7 @@ that one website row covers sit together under its name: `Fresh` is `id-2` and `
 `Code`. Scripts can match either the name (`^FAIL Code `) or the id (`(release)`); `--json` keeps
 each line's `id` and adds its `name`.
 
-`VERIFIED` only when every line that ran passed. Exit code 0 = verified, 1 = not, 2 = usage.
+`VERIFIED` only when every line that ran passed. Exit code 0 = verified, 1 = not, 2 = usage (including a `--key-file`, `--report`, `--request` or `--answer` that cannot be read: one plain line, no stack trace).
 
 ## Run it
 

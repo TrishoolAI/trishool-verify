@@ -147,7 +147,8 @@ export async function verifyBox(options) {
       lines.push({ id: 'gpu.fresh', title: 'fresh GPU evidence over our nonce', status: 'fail', detail: 'not checked: Hardware, Fresh and Code (id-1..id-4) did not all pass', by: 'trishool-verify' });
     } else {
       log('gpu: NVIDIA NRAS');
-      const line = await checkFreshGpu({ report, nonce, keysetDigest: transcript.verification.workloadKeysetDigest });
+      const listed = (publicList.boxes ?? []).find((b) => b.box_id === result.server_id);
+      const line = await checkFreshGpu({ report, nonce, keysetDigest: transcript.verification.workloadKeysetDigest, publishedGpu: listed?.attestation?.gpu ?? null });
       lines.push({ ...line, by: 'trishool-verify' });
       result.gpu_evidence = line.evidence;
     }
