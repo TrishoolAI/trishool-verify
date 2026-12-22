@@ -149,3 +149,10 @@ test('--request-sha256: a request hash given by the proxy (x-trishool-request-sh
   assert.match(other.lines.find((l) => l.id === 'receipt.request').detail, /you gave 000000000000/);
   assert.equal(other.verified, false);
 });
+
+test('receipt lines carry plain names, in the Receipts card\'s order (Signed first, Your bytes last)', async () => {
+  const result = await verifyReceipt(fakes());
+
+  assert.deepEqual(result.lines.map((l) => l.name), ['Signed', 'Signed', 'Signed', 'Hardware', 'Fresh', 'Fresh', 'Keys', 'Code', 'Code', 'Model', 'Your bytes', 'Your bytes']);
+  assert.deepEqual(result.lines.map((l) => l.id).slice(0, 3), ['receipt.format', 'receipt.signature', 'receipt.key']);
+});

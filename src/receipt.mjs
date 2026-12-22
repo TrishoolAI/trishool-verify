@@ -15,6 +15,7 @@ import { checkReceiptSignature } from './mlkem/receipt.mjs';
 import { answerSha256, sha256Hex, sortedJson } from './mlkem/scheme.mjs';
 import { checkKeyCustody as custodyCheck } from './custody.mjs';
 import { OWN_KMS } from './verify.mjs';
+import { named } from './names.mjs';
 
 const TIMEOUT_MS = 120_000;
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -246,7 +247,7 @@ export async function verifyReceipt(options) {
   // id-5: the key provider measured into RTMR3 is a KMS we trust (only on a proven quote).
   const proven = ['id-1', 'id-2', 'id-4'].every((id) => lines.some((l) => l.id === id && l.status === 'pass'));
   if (!proven) {
-    add('id-5', 'private-key custody: the key provider measured into RTMR3 is our KMS or a Phala KMS', 'fail', 'not checked: id-1, id-2 and id-4 did not all pass');
+    add('id-5', 'private-key custody: the key provider measured into RTMR3 is our KMS or a Phala KMS', 'fail', 'not checked: Hardware, Fresh and Code (id-1, id-2, id-4) did not all pass');
   } else {
     log('custody: key providers');
     const custody = await checkKeyCustody({
@@ -301,6 +302,7 @@ export async function verifyReceipt(options) {
   return finish();
 
   function finish() {
+    lines.splice(0, lines.length, ...named(lines)); // plain names, in the Receipts card's order
     const counted = lines.filter((l) => l.status !== 'skip' && l.status !== 'n/a');
     result.verified = counted.length > 0 && counted.every((l) => l.status === 'pass') && ['receipt.signature', 'id-1', 'id-2', 'id-4'].every((id) => lines.some((l) => l.id === id));
     return result;
