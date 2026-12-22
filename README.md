@@ -50,6 +50,45 @@ Only one image:
 node bin/trishool-verify.mjs image ghcr.io/trishoolai/trishool-engine@sha256:<digest> [--commit <sha>]
 ```
 
+## Check one answer's receipt
+
+Every answer carries a receipt the box signed. This checks one yourself: the platform's own verdict
+(`GET /v1/receipts/{id}` returns its checks) is not used, only the receipt and the public records
+it names. No API key needed.
+
+```bash
+node bin/trishool-verify.mjs receipt https://api.trishool.ai rcpt-<id>
+node bin/trishool-verify.mjs receipt https://api.trishool.ai saved-receipt.json --request body.json --answer answer.json
+```
+
+The chain it walks: receipt → signed by the box's session key → that key is bound into
+`report_data` → which is inside a TDX quote that verifies to Intel's root → whose RTMR3 measures
+an approved compose.
+
+| Line | What it proves | By |
+|---|---|---|
+| `receipt.format` | a well-formed v2 `trishool-receipt` (every field, types, `received ≤ first token ≤ finished`) | this tool |
+| `receipt.signature` | Ed25519 by the session key over the canonical JSON without `signature`, as the miner repo's `docs/box_protocol_v1.md` §"Receipt v2" says; `key_id` = first 32 hex of SHA-256(session key) | this tool |
+| `id-1` | the box's TDX quote verifies to Intel's root and holds the `report_data` recomputed in `id-2` | `@phala/aci-verifier` |
+| `id-2` | `report_data` recomputed from the challenge nonce, session key, release and engine (§"Evidence binding", binding 1 or 2) = the attestation id the receipt names | this tool |
+| `receipt.key` | the receipt's `key_id`, `session_id` and `model_release_id` are the key and release the quote binds | this tool |
+| `id-3` | the attestation was in force when the answer was served: verdict pass, admitted before `received_at`, not revoked before `finished_at` (the platform's record of those times) | this tool |
+| `id-4` | the event log replays to the quote's RTMR3 and names a compose you accept | `@phala/aci-verifier` |
+| `id-5` | key custody, as for a box (above) | this tool |
+| `receipt.release` | `box.box_release_id` is a published reference with the measured compose, approved when the answer was served | this tool |
+| `receipt.weights` | `weights_manifest_hash` is a published manifest of the model release (`/v1/public/attestations` `models[].box_manifests[].manifest_hash`) and what the box reported at attestation | this tool |
+| `receipt.request` | with `--request <file>`: SHA-256 of the file = `req_sha256`. Give the exact bytes you sent (for a sealed request, the plaintext JSON you sealed) | this tool |
+| `receipt.answer` | with `--answer <file>`: `resp_sha256` recomputed (choice 0's text, `\n`, the canonical JSON of its tool calls). A chat completion JSON is read as such; any other file is the answer text, exactly as saved (no trailing newline added or removed) | this tool |
+
+`RECEIPT VERIFIED` only when every line that ran passed (`--request`/`--answer` lines are `SKIP`
+without the files). Exit code 0 = verified, 1 = not, 2 = usage. The receipt can be an id or a
+file: a saved `/v1/receipts/{id}` answer or the bare receipt. `--accept-compose`, `--kms-url`,
+`--accept-kms-root`, `--kms-offline` and `--json` work as above.
+
+What it leaves to the platform: the challenge nonce in `id-2` was the platform's, so it shows the
+quote was made for this session key, not when; the admitted/revoked times in `id-3` are the
+platform's record. To check the images the compose pins, run `trishool-verify image` on each.
+
 ## The image check
 
 For each image, pinned by digest (every manifest and blob is checked against its digest):

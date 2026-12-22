@@ -3,6 +3,7 @@
 //   trishool-verify <gateway-url> <model> --key-file <path> [--gpu fresh] [--accept-compose <hash>]…
 //   trishool-verify <gateway-url> <model> --report <saved.json> --nonce <hex> [--gpu fresh] …
 //   trishool-verify image <image@sha256:…> [--commit <sha>] [--build-arg K=V]…
+//   trishool-verify receipt <api-base> <receipt-id | receipt.json> [--request <file>] [--answer <file>]
 // Exit 0 only when every check that ran passed; 1 otherwise; 2 on a usage error. The API key is
 // read from a file and never printed. --json writes the full result (hashes and ids, never
 // prompt or answer text); "-" prints it instead of the table.
@@ -10,6 +11,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { verifyBox, imageDetail } from '../src/verify.mjs';
+import { verifyReceipt } from '../src/receipt.mjs';
 import { checkImage } from '../src/image/check.mjs';
 import { createRegistry } from '../src/image/registry.mjs';
 import { gitSource, githubSource } from '../src/image/source.mjs';
@@ -20,7 +22,9 @@ const USAGE = `usage:
                   [--no-images] [--commit <sha>] [--repo <miner-clone>] [--python <path>] [--json <file|->]
   trishool-verify <gateway-url> <model> --report <saved-report.json> --nonce <hex it was fetched with> [same options]
   trishool-verify image <registry/repo@sha256:…> [--commit <sha>] [--build-arg K=V]… [--dockerfile <path>]
-                  [--repo <miner-clone>] [--python <path>] [--json <file|->]`;
+                  [--repo <miner-clone>] [--python <path>] [--json <file|->]
+  trishool-verify receipt <api-base> <receipt-id | receipt.json> [--request <file>] [--answer <file>]
+                  [--accept-compose <hash>]… [--kms-url <our KMS>]… [--accept-kms-root <hex>]… [--kms-offline] [--json <file|->]`;
 
 let parsed;
 try {
@@ -41,6 +45,8 @@ try {
       dockerfile: { type: 'string' },
       repo: { type: 'string' },
       python: { type: 'string' },
+      request: { type: 'string' },
+      answer: { type: 'string' },
       json: { type: 'string' },
       quiet: { type: 'boolean', default: false },
     },
@@ -76,6 +82,38 @@ if (positionals[0] === 'image') {
     for (const p of result.problems) console.log(`     ! ${p}`);
     for (const n of result.notes) console.log(`     note: ${n}`);
     console.log(`VERDICT: ${verified ? 'IMAGE MATCHES ITS SOURCE' : 'IMAGE NOT VERIFIED'}`);
+  }
+} else if (positionals[0] === 'receipt') {
+  const [, api, which] = positionals;
+  if (!api || !which || !/^https?:\/\//.test(api)) {
+    console.error(USAGE);
+    process.exit(2);
+  }
+  let receipt;
+  let receiptId;
+  try {
+    if (/^rcpt-[0-9A-Za-z]+$/.test(which)) receiptId = which;
+    else {
+      const file = JSON.parse(readFileSync(which, 'utf8'));
+      receipt = file?.receipt && file?.checks ? file.receipt : file; // a saved /v1/receipts/{id} answer, or the bare receipt
+    }
+  } catch (error) {
+    console.error(`could not read the receipt ${which}: ${error.message}\n${USAGE}`);
+    process.exit(2);
+  }
+  result = await verifyReceipt({
+    api, receipt, receiptId,
+    request: values.request ? readFileSync(values.request) : undefined,
+    answer: values.answer ? readFileSync(values.answer) : undefined,
+    acceptedComposeHashes: values['accept-compose'].map((h) => h.toLowerCase().replace(/^0x/, '')),
+    ownKmsUrls: values['kms-url'], acceptKmsRoots: values['accept-kms-root'], kmsOffline: values['kms-offline'], log,
+  });
+  verified = result.verified;
+  if (values.json !== '-') {
+    console.log(`receipt ${result.receipt_id ?? which} · attestation ${result.attestation_id?.slice(0, 16) ?? '?'}… · ${result.api}`);
+    for (const l of result.lines) console.log(show(l));
+    for (const n of result.notes) console.log(`     note: ${n}`);
+    console.log(`VERDICT: ${verified ? 'RECEIPT VERIFIED' : 'RECEIPT NOT VERIFIED'}`);
   }
 } else {
   const [gateway, model] = positionals;
