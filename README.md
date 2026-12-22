@@ -6,7 +6,7 @@ service, the image registries, and this repository).
 
 | Name | Line | What it proves | By |
 |---|---|---|---|
-| Hardware | `id-1` | the TDX quote verifies to Intel's root and binds `report_data`. Intel firmware (TCB status) is shown, e.g. `TCB OutOfDate`, never a failure, here and in receipts | `@phala/aci-verifier` |
+| Hardware | `id-1` | the TDX quote verifies to Intel's root and binds `report_data`, and the box is not in TDX debug mode (bit 0 of `td_attributes`; FAIL `TDX debug mode is on: the host can read the box's memory`). Intel firmware (TCB status) is shown, e.g. `TCB OutOfDate`, never a failure, here and in receipts | `@phala/aci-verifier` |
 | Fresh | `id-2` | the keyset → digest → statement → `report_data`, recomputed for **our** nonce | `@phala/aci-verifier` |
 | Fresh | `id-3` | the keyset has not expired | `@phala/aci-verifier` |
 | Private | `id-6.mlkem` | End to End Encrypted: one real sealed chat to the attested ML-KEM-768 key: the box that answered opened it with that key, and its signed receipt binds this request and answer | this tool |
@@ -117,7 +117,7 @@ an approved compose.
 | Signed | `receipt.format` | a well-formed v2 `trishool-receipt` (every field, types, `received ≤ first token ≤ finished`) | this tool |
 | Signed | `receipt.signature` | Ed25519 by the session key over the canonical JSON without `signature`, as the miner repo's `docs/box_protocol_v1.md` §"Receipt v2" says; `key_id` = first 32 hex of SHA-256(session key) | this tool |
 | Signed | `receipt.key` | the receipt's `key_id`, `session_id` and `model_release_id` are the key and release the quote binds | this tool |
-| Hardware | `id-1` | the box's TDX quote verifies to Intel's root and holds the `report_data` recomputed in `id-2` | `@phala/aci-verifier` |
+| Hardware | `id-1` | the box's TDX quote verifies to Intel's root and holds the `report_data` recomputed in `id-2`; a box in TDX debug mode fails, as the platform's receipt check does | `@phala/aci-verifier` |
 | Fresh | `id-2` | `report_data` recomputed from the challenge nonce, session key, release and engine (§"Evidence binding", binding 1 or 2) = the attestation id the receipt names | this tool |
 | Fresh | `id-3` | the attestation was in force when the answer was served: verdict pass, admitted before `received_at`, not revoked before `finished_at` (the platform's record of those times) | this tool |
 | Keys | `id-5` | key custody, as for a box (above) | this tool |

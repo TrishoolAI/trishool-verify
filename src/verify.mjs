@@ -13,6 +13,7 @@ import { checkKeyCustody as custodyCheck } from './custody.mjs';
 import { checkRelease, followedHashes } from './release.mjs';
 import { named } from './names.mjs';
 import { checkWeights } from './model.mjs';
+import { withDebugCheck } from './debug.mjs';
 
 // Our own dstack KMS for each gateway (GetMeta answers its root). An empty list means the gateway
 // runs no KMS of its own: production boxes boot from Phala's KMS only (decided 7 and 13 Dec; no
@@ -103,6 +104,8 @@ export async function verifyBox(options) {
   result.server_id = report.trishool?.server_id ?? null;
   log('report: @phala/aci-verifier');
   const transcript = await transcriptOf(report, nonce, { online: true, acceptedComposeHashes: pinned });
+  // Hardware fails on a TDX debug TD (the website's and the platform's rule), read from the verified quote.
+  transcript.lines = transcript.lines.map((l) => (l.id === 'id-1' ? withDebugCheck(l, report.attestation?.evidence?.quote) : l));
   result.compose_hash = transcript.composeHash ?? null;
   for (const l of transcript.lines) {
     if (l.id === 'id-5') continue;

@@ -10,6 +10,7 @@
 // admitted or revoked) is shown as such. Fails closed; nothing stores prompt or answer text.
 
 import { createHash } from 'node:crypto';
+import { withDebugCheck } from './debug.mjs';
 import { verifyQuote as phalaVerifyQuote, verifyComposeMeasurement as phalaCompose } from '@phala/aci-verifier';
 import { checkReceiptSignature } from './mlkem/receipt.mjs';
 import { answerSha256, sha256Hex, sortedJson } from './mlkem/scheme.mjs';
@@ -187,8 +188,10 @@ export async function verifyReceipt(options) {
     } catch (error) {
       quote = { ok: false, detail: error.message };
     }
-    add('id-1', 'hardware quote verifies to the TEE vendor root and binds report_data', quote.ok ? 'pass' : 'fail',
-      quote.ok ? `TDX quote verified to the Intel root (TCB ${quote.status}); its report_data is the one recomputed in id-2` : quote.detail ?? 'quote verification failed', '@phala/aci-verifier');
+    // A debug TD fails here, as the platform's receipt check fails its quote step on debug_td.
+    const hardware = withDebugCheck({ status: quote.ok ? 'pass' : 'fail',
+      detail: quote.ok ? `TDX quote verified to the Intel root (TCB ${quote.status}); its report_data is the one recomputed in id-2` : quote.detail ?? 'quote verification failed' }, evidence.cpu.quote);
+    add('id-1', 'hardware quote verifies to the TEE vendor root and binds report_data', hardware.status, hardware.detail, '@phala/aci-verifier');
   }
   add('id-2', bindingTitle, bindingOk ? 'pass' : 'fail',
     bindingOk ? `${short(recomputed)} = the attestation id the receipt names = the evidence's report_data; nonce ${String(stored.nonce).slice(0, 12)}… was the platform's challenge`
