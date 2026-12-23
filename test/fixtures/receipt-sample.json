@@ -68,7 +68,12 @@
    "e2e_key_sha256": "6de11bdf0003c4c7787921a60cb1fb3f2290ab08fddbfbb783293eacea1d57a4",
    "receipt_key_sha256": "5a593d004951a0b098a3dd4bf4ab6f93fd6dcb32b1f916e46372d09c4cb77071"
   },
-  "model_release_id": "00000000-0000-7000-8000-0000000000a1"
+  "model_release_id": "00000000-0000-7000-8000-0000000000a1",
+  "pre_launch": {
+   "status": "allowed",
+   "sha256": "6c799f192d6baf7878d57b33594dafb831b432e3584047df87dce032df5e931f",
+   "length": 1235
+  }
  },
  "evidence": {
   "attestation_id": "692598b7d3bd78c95ab36033d063de802987aeb1a852f8ac1d2845f9597e1f9b",

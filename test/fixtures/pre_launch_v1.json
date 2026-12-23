@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "about": "Shared vectors for a box's pre-launch script: the status the platform stores on the proof (none, allowed, flagged) against a reviewed SHA-256 list, and whether the proof's Code row passes (only none or allowed). Synthetic composes. The platform's pre-launch guard is the authority; every checker must give the same answer for the same published status.",
+  "about": "Shared vectors for a box's pre-launch script: the status the platform stores on the proof (none, allowed, flagged) against a reviewed SHA-256 list, and whether the proof's Code row passes (only none or allowed). modes: when admission enforces (auto = shadow on dev, enforce in production). statuses: each stored status in shadow and enforced. proofs: the public checkers' answer for a published proof, its stored status judged as enforced admission judges it (public_rule), whatever mode it was taken under; no status or one not known reads as unknown; with the measured app_compose, its script must be the one the status names. Synthetic composes. The platform's pre-launch guard is the authority; every checker must give the same answer.",
   "allowed": [
     "0x4CD170152C4CDC851A8D365A7CE19868DFF1006779C2186108E6B7AE0253D8B4",
     "not-a-hash"
@@ -64,6 +64,225 @@
         "sha256": "c58c1f0b5a6cbb5c177dbde9931b72e7c290a046198106805536687e7d3ac411",
         "code_passes": false,
         "refusal_when_enforced": "pre_launch_not_allowed"
+      }
+    }
+  ],
+  "modes": [
+    {
+      "mode": "auto",
+      "environment": "development",
+      "enforce": false
+    },
+    {
+      "mode": "auto",
+      "environment": "production",
+      "enforce": true
+    },
+    {
+      "mode": "shadow",
+      "environment": "development",
+      "enforce": false
+    },
+    {
+      "mode": "shadow",
+      "environment": "production",
+      "enforce": false
+    },
+    {
+      "mode": "enforce",
+      "environment": "development",
+      "enforce": true
+    },
+    {
+      "mode": "enforce",
+      "environment": "production",
+      "enforce": true
+    },
+    {
+      "mode": "not-a-mode",
+      "environment": "development",
+      "enforce": false
+    },
+    {
+      "mode": "not-a-mode",
+      "environment": "production",
+      "enforce": true
+    }
+  ],
+  "statuses": [
+    {
+      "status": "none",
+      "refusal_in_shadow": null,
+      "refusal_when_enforced": null
+    },
+    {
+      "status": "allowed",
+      "refusal_in_shadow": null,
+      "refusal_when_enforced": null
+    },
+    {
+      "status": "flagged",
+      "refusal_in_shadow": null,
+      "refusal_when_enforced": "pre_launch_not_allowed"
+    },
+    {
+      "status": "unknown",
+      "refusal_in_shadow": null,
+      "refusal_when_enforced": "pre_launch_unknown"
+    }
+  ],
+  "public_rule": "enforce",
+  "proofs": [
+    {
+      "title": "none, no compose text",
+      "pre_launch": {
+        "status": "none",
+        "sha256": null,
+        "length": 0
+      },
+      "app_compose": null,
+      "expect": {
+        "code_passes": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "allowed, no compose text",
+      "pre_launch": {
+        "status": "allowed",
+        "sha256": "4cd170152c4cdc851a8d365a7ce19868dff1006779c2186108e6b7ae0253d8b4",
+        "length": 21
+      },
+      "app_compose": null,
+      "expect": {
+        "code_passes": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "flagged, no compose text",
+      "pre_launch": {
+        "status": "flagged",
+        "sha256": "7994c7881558bd72c4dfe4fedb9780b955f67b98a0fd675629e1da888bc0d783",
+        "length": 21
+      },
+      "app_compose": null,
+      "expect": {
+        "code_passes": false,
+        "reason": "pre_launch_not_allowed"
+      }
+    },
+    {
+      "title": "unknown",
+      "pre_launch": {
+        "status": "unknown",
+        "sha256": null,
+        "length": null
+      },
+      "app_compose": null,
+      "expect": {
+        "code_passes": false,
+        "reason": "pre_launch_unknown"
+      }
+    },
+    {
+      "title": "no status published",
+      "pre_launch": null,
+      "app_compose": null,
+      "expect": {
+        "code_passes": false,
+        "reason": "pre_launch_unknown"
+      }
+    },
+    {
+      "title": "a status no checker knows",
+      "pre_launch": {
+        "status": "skipped",
+        "sha256": null,
+        "length": null
+      },
+      "app_compose": null,
+      "expect": {
+        "code_passes": false,
+        "reason": "pre_launch_unknown"
+      }
+    },
+    {
+      "title": "none, measured compose has no script",
+      "pre_launch": {
+        "status": "none",
+        "sha256": null,
+        "length": 0
+      },
+      "app_compose": "{\n  \"name\": \"example-release\"\n}\n",
+      "expect": {
+        "code_passes": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "allowed, measured compose has that script",
+      "pre_launch": {
+        "status": "allowed",
+        "sha256": "4CD170152C4CDC851A8D365A7CE19868DFF1006779C2186108E6B7AE0253D8B4",
+        "length": 21
+      },
+      "app_compose": "{\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\"\n}\n",
+      "expect": {
+        "code_passes": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "allowed, measured compose has another script",
+      "pre_launch": {
+        "status": "allowed",
+        "sha256": "4cd170152c4cdc851a8d365a7ce19868dff1006779c2186108e6b7ae0253d8b4",
+        "length": 21
+      },
+      "app_compose": "{\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho other\\n\"\n}\n",
+      "expect": {
+        "code_passes": false,
+        "reason": "pre_launch_not_allowed"
+      }
+    },
+    {
+      "title": "none, measured compose has a script",
+      "pre_launch": {
+        "status": "none",
+        "sha256": null,
+        "length": 0
+      },
+      "app_compose": "{\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\"\n}\n",
+      "expect": {
+        "code_passes": false,
+        "reason": "pre_launch_not_allowed"
+      }
+    },
+    {
+      "title": "flagged when stored, its script reviewed since",
+      "pre_launch": {
+        "status": "flagged",
+        "sha256": "4cd170152c4cdc851a8d365a7ce19868dff1006779c2186108e6b7ae0253d8b4",
+        "length": 21
+      },
+      "app_compose": "{\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\"\n}\n",
+      "expect": {
+        "code_passes": false,
+        "reason": "pre_launch_not_allowed"
+      }
+    },
+    {
+      "title": "allowed, measured compose is not JSON",
+      "pre_launch": {
+        "status": "allowed",
+        "sha256": "4cd170152c4cdc851a8d365a7ce19868dff1006779c2186108e6b7ae0253d8b4",
+        "length": 21
+      },
+      "app_compose": "not json",
+      "expect": {
+        "code_passes": false,
+        "reason": "pre_launch_unknown"
       }
     }
   ]

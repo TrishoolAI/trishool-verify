@@ -12,7 +12,7 @@ export const NAMES = [
   { name: 'Fresh', ids: ['id-2', 'id-3'], meaning: "the proof names our nonce and the box's keys, and the keys are still in force" },
   { name: 'Private', ids: ['id-6.mlkem', 'id-6'], meaning: 'End to End Encrypted (ML-KEM, sealed to the proven key; only this box opens it)' },
   { name: 'Keys', ids: ['id-5'], meaning: "the box's private keys come from a key service we name (our KMS or Phala's)" },
-  { name: 'Code', ids: ['id-4', 'release', 'receipt.release'], meaning: "the code that booted is measured into the quote and is a release on Trishool's published list" },
+  { name: 'Code', ids: ['id-4', 'release', 'pre-launch', 'receipt.release'], meaning: "the code that booted is measured into the quote and is a release on Trishool's published list; its pre-launch script is none or one Trishool reviewed" },
   { name: 'ZDR', ids: [], meaning: 'no request logging: rests on Code (no line of its own)' },
   { name: 'GPU', ids: ['gpu.fresh'], meaning: "NVIDIA signed a fresh report over our nonce for the same GPUs the box booted with" },
   { name: 'Model', ids: ['weights', 'receipt.weights'], meaning: "the weights hash in the proof is the published one for the model's release on this box's type" },

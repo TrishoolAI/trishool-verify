@@ -17,7 +17,7 @@ import { answerSha256, sha256Hex, sortedJson } from './mlkem/scheme.mjs';
 import { checkKeyCustody as custodyCheck } from './custody.mjs';
 import { OWN_KMS } from './verify.mjs';
 import { named } from './names.mjs';
-import { apartDifferences, matchCompose, matchTargets, sha256Hex as textSha256 } from './compose.mjs';
+import { apartDifferences, checkPreLaunch, matchCompose, matchTargets, sha256Hex as textSha256 } from './compose.mjs';
 
 const TIMEOUT_MS = 120_000;
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -279,6 +279,11 @@ export async function verifyReceipt(options) {
     !composeHash ? 'not checked: no measured compose (see id-4)'
       : !release ? `no reference on the public list is named ${receipt.box.box_release_id} with compose ${short(composeHash)}`
         : `${release.state}; approved ${release.approved_at ?? '?'}${release.retired_at ? `; retired ${release.retired_at}` : ''}${releaseOk ? '' : ': not approved when this answer was served'}`);
+
+  // pre-launch: the box's script, the status its attestation record stored judged as enforced admission judges it.
+  const preLaunch = checkPreLaunch({ publicList: pub, serverId: receipt.box.server_id, appCompose: evidence.app_compose, record });
+  add(preLaunch.id, preLaunch.title, preLaunch.status, preLaunch.detail);
+  result.pre_launch = { status: preLaunch.status, ...preLaunch.evidence };
 
   // receipt.weights: the weights the receipt names are a published manifest of that model release.
   const wanted = receipt.weights_manifest_hash.slice('sha256:'.length);

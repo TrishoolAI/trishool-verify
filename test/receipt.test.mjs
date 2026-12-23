@@ -128,7 +128,7 @@ test('the sample receipt: every line passes, with the compose replayed for real 
 
   assert.deepEqual(status(result), {
     'receipt.format': 'pass', 'receipt.signature': 'pass', 'id-1': 'pass', 'id-2': 'pass', 'receipt.key': 'pass', 'id-3': 'pass',
-    'id-4': 'pass', 'id-5': 'pass', 'receipt.release': 'pass', 'receipt.weights': 'pass', 'receipt.request': 'skip', 'receipt.answer': 'skip',
+    'id-4': 'pass', 'id-5': 'pass', 'receipt.release': 'pass', 'pre-launch': 'pass', 'receipt.weights': 'pass', 'receipt.request': 'skip', 'receipt.answer': 'skip',
   });
   assert.equal(result.compose_hash, dev.public.references[0].compose_hash);
   assert.equal(result.verified, true);
@@ -184,7 +184,7 @@ test('--request-sha256: a request hash given by the proxy (x-trishool-request-sh
 test('receipt lines carry plain names, in the Receipts card\'s order (Signed first, Your bytes last)', async () => {
   const result = await verifyReceipt(fakes());
 
-  assert.deepEqual(result.lines.map((l) => l.name), ['Signed', 'Signed', 'Signed', 'Hardware', 'Fresh', 'Fresh', 'Keys', 'Code', 'Code', 'Model', 'Your bytes', 'Your bytes']);
+  assert.deepEqual(result.lines.map((l) => l.name), ['Signed', 'Signed', 'Signed', 'Hardware', 'Fresh', 'Fresh', 'Keys', 'Code', 'Code', 'Code', 'Model', 'Your bytes', 'Your bytes']);
   assert.deepEqual(result.lines.map((l) => l.id).slice(0, 3), ['receipt.format', 'receipt.signature', 'receipt.key']);
 });
 
@@ -222,4 +222,28 @@ test('a box admitted by content whose own compose was once listed and then retir
   }) }));
 
   assert.equal(status(result)['receipt.release'], 'pass');
+});
+
+// The pre-launch script (shared vectors pre_launch_v1.json): the status the attestation record stored, judged as
+// enforced admission judges it. A flagged or unknown record fails the receipt even though its compose is listed.
+test('pre-launch: a receipt whose attestation stored flagged, unknown or nothing fails Code (allowed passes above)', async () => {
+  const withStatus = (pre) => api((d) => {
+    if (pre === undefined) delete d.attestation.pre_launch;
+    else d.attestation.pre_launch = { ...d.attestation.pre_launch, ...pre };
+    return d;
+  });
+  const flagged = await verifyReceipt(fakes({ fetch: withStatus({ status: 'flagged' }) }));
+  const unknown = await verifyReceipt(fakes({ fetch: withStatus({ status: 'unknown', sha256: null }) }));
+  const missing = await verifyReceipt(fakes({ fetch: withStatus(undefined) }));
+  const other = await verifyReceipt(fakes({ fetch: withStatus({ sha256: 'f'.repeat(64) }) }));
+
+  for (const result of [flagged, unknown, missing, other]) {
+    assert.equal(status(result)['pre-launch'], 'fail');
+    assert.equal(status(result)['receipt.release'], 'pass');
+    assert.equal(result.verified, false);
+  }
+  assert.equal(flagged.pre_launch.refusal, 'pre_launch_not_allowed');
+  assert.equal(unknown.pre_launch.refusal, 'pre_launch_unknown');
+  assert.equal(missing.pre_launch.refusal, 'pre_launch_unknown');
+  assert.equal(other.pre_launch.refusal, 'pre_launch_not_allowed');
 });

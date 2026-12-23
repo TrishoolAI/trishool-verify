@@ -11,7 +11,7 @@ import { checkFreshGpu as freshGpuCheck } from './gpu.mjs';
 import { checkImage as imageCheck } from './image/check.mjs';
 import { checkKeyCustody as custodyCheck } from './custody.mjs';
 import { checkRelease, followedHashes } from './release.mjs';
-import { apartDifferences, matchCompose, matchTargets, reviewedScript, sha256Hex } from './compose.mjs';
+import { apartDifferences, checkPreLaunch, matchCompose, matchTargets, preLaunchRefusal, preLaunchWords, publishedPreLaunch, sha256Hex } from './compose.mjs';
 import { named } from './names.mjs';
 import { checkWeights } from './model.mjs';
 import { withDebugCheck } from './debug.mjs';
@@ -42,8 +42,9 @@ const nameOf = (ref) => ref.split('@')[0].split('/').pop();
 /**
  * The published release the report's own app-compose matches by content, when its hash is on no
  * list (and in --accept-compose, if given): {hash, target, problem}. A field the release's rules
- * leave to another check (the pre-launch script) must be what the box's published proof shows as
- * reviewed (`allowed` with that script's sha256, or `none` for no script); otherwise `problem`.
+ * leave to another check (the pre-launch script) must pass as enforced admission judges the box's
+ * published proof (preLaunchRefusal: `allowed` with that script's sha256, or `none` for no script);
+ * otherwise `problem`.
  */
 export function contentMatch({ report, references, accepted, given, publicList, serverId }) {
   const text = report.attestation?.evidence?.app_compose;
@@ -53,11 +54,9 @@ export function contentMatch({ report, references, accepted, given, publicList, 
   const { target } = matchCompose(text, hash, matchTargets(references));
   if (!target) return null;
   if (apartDifferences(text, target).length === 0) return { hash, target, problem: null };
-  const script = JSON.parse(text).pre_launch_script;
-  const listed = [...(publicList.boxes ?? []), ...(publicList.last_proven ?? [])].find((b) => serverId && b.box_id === serverId);
-  const shown = listed?.attestation?.pre_launch ?? null;
-  const reviewed = reviewedScript(script, shown);
-  return { hash, target, problem: reviewed ? null : `the box's pre-launch script is not one Trishool reviewed (its published proof says ${shown?.status ?? 'nothing'})` };
+  const shown = publishedPreLaunch(publicList, serverId);
+  const code = preLaunchRefusal(shown, text);
+  return { hash, target, problem: code ? preLaunchWords(code, shown) : null };
 }
 
 export async function verifyBox(options) {
@@ -145,6 +144,12 @@ export async function verifyBox(options) {
   const release = checkRelease({ composeHash: transcript.composeHash, quote: report.attestation?.evidence?.quote, references, listError, listUrl, given, content });
   lines.push({ id: release.id, title: release.title, status: release.status, detail: release.detail, by: 'trishool-verify' });
   result.release = { status: release.status, ...release.evidence };
+
+  // The pre-launch script, on every box (listed compose or not): the published status judged as
+  // enforced admission judges it (shared vectors pre_launch_v1.json), against the measured compose.
+  const preLaunch = checkPreLaunch({ publicList, serverId: result.server_id, appCompose: report.attestation?.evidence?.app_compose, listError });
+  lines.push({ id: preLaunch.id, title: preLaunch.title, status: preLaunch.status, detail: preLaunch.detail, by: 'trishool-verify' });
+  result.pre_launch = { status: preLaunch.status, ...preLaunch.evidence };
 
   // id-5: the key provider in RTMR3 (authentic once id-1 and id-4 pass) is a KMS we trust.
   const ownKmsUrls = options.ownKmsUrls?.length ? options.ownKmsUrls : OWN_KMS[base] ?? [];
