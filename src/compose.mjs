@@ -27,8 +27,20 @@ export function rulesOf(published) {
     free: new Set(list(published?.free_fields).filter((field) => Object.hasOwn(FREE_TYPES, field))),
     extra: new Set(list(published?.extra_envs).filter((name) => EXTRA_ENVS.has(name))),
     apart: new Set(list(published?.checked_apart).filter((field) => CHECKED_APART.has(field))),
+    // Reviewed host-written init scripts (sha256): a box's may differ from the release's when every
+    // script in both is on the list; empty: they must be equal (platform phala_init_script).
+    scripts: new Set(list(published?.init_scripts).map(hex).filter((value) => /^[0-9a-f]{64}$/.test(value))),
   };
 }
+
+// The init scripts an app-compose holds: a list, one text, or none (absent, null, "" or []).
+function scriptsOf(compose) {
+  const raw = compose.init_script;
+  if (raw === undefined || raw === null || raw === '' || (Array.isArray(raw) && raw.length === 0)) return [];
+  return Array.isArray(raw) ? raw : [raw];
+}
+
+const unreviewed = (compose, reviewed) => scriptsOf(compose).some((script) => typeof script !== 'string' || !reviewed.has(sha256Hex(script)));
 
 class NotJson extends Error {}
 
@@ -138,6 +150,12 @@ export function difference(box, reference, rules) {
   const fields = [...new Set([...Object.keys(box), ...Object.keys(reference)])].sort();
   for (const field of fields) {
     if (rules.apart.has(field)) continue;
+    if (field === 'init_script' && rules.scripts.size > 0) {
+      if (unreviewed(box, rules.scripts)) return 'init_script_unknown';
+      const equal = Object.hasOwn(box, field) && Object.hasOwn(reference, field) && kindOf(box[field]) === kindOf(reference[field]) && same(box[field], reference[field]);
+      if (!equal && unreviewed(reference, rules.scripts)) return field;
+      continue;
+    }
     if (rules.free.has(field)) {
       if (Object.hasOwn(box, field) && kindOf(box[field]) !== FREE_TYPES[field]) return field;
     } else if (field === 'allowed_envs') {
