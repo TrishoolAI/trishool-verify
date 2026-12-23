@@ -13,7 +13,7 @@ import { verifyReceipt, formatProblem, reportDataOf, answerHashOf } from '../src
 const read = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 const vectors = read('receipt_v2.json');
 const protocol = read('box_protocol_v1.json');
-const dev = read('dev-receipt-22dec.json');
+const dev = read('receipt-22dec.json');
 const sessionKey = (b64url) => [{ key_id: `ed25519:${createHash('sha256').update(Buffer.from(b64url, 'base64url')).digest('hex').slice(0, 32)}`, algo: 'ed25519', public_key: Buffer.from(b64url, 'base64url').toString('hex') }];
 
 test('a v2 receipt with one changed field does not verify', async () => {
@@ -134,7 +134,7 @@ test('the real dev receipt: every line passes, with the compose replayed for rea
   assert.equal(result.verified, true);
 });
 
-// VarKrishin, 22 Dec ("align receipts too"): Intel firmware is information. An OutOfDate quote passes Hardware with
+// Intel firmware is information. An OutOfDate quote passes Hardware with
 // the status noted, as the platform's receipt check and the proxy do; a quote that does not hold still fails.
 test('a receipt from a box on OutOfDate firmware: Hardware passes and notes the TCB status', async () => {
   const verifyQuote = async (report) => (report.attestation.report_data === dev.attestation.attestation_id ? { ok: true, status: 'OutOfDate' } : { ok: false, detail: 'no' });

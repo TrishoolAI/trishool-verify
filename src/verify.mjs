@@ -15,10 +15,9 @@ import { named } from './names.mjs';
 import { checkWeights } from './model.mjs';
 import { withDebugCheck } from './debug.mjs';
 
-// Our own dstack KMS for each gateway (GetMeta answers its root). An empty list means the gateway
-// runs no KMS of its own: production boxes boot from Phala's KMS only (decided 7 and 13 Dec; no
-// prod dstack KMS at launch, PRODUCTION-SETUP §2.3), so a root that is not Phala's there is an
-// unknown KMS, not "UNKNOWN: no URL given". Other gateways: pass --kms-url.
+// The dstack KMS named for each gateway (GetMeta answers its root). An empty list means no KMS
+// is named for that gateway, so a root on no list there is an unknown KMS, not "UNKNOWN: no URL
+// given". Other gateways: pass --kms-url.
 export const OWN_KMS = {
   'https://api-dev.trishool.ai': ['https://kms-dev.trishool.ai:8000'],
   'https://api.trishool.ai': [],

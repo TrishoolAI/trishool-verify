@@ -180,7 +180,7 @@ test('release: an unreadable list fails the release line', async () => {
   assert.equal(result.verified, false);
 });
 
-// VarKrishin, 22 Dec: "as long as it matches, we should be good": a content match reads the same as an exact one;
+// a content match reads the same as an exact one;
 // how it matched stays in --json only.
 test('release: a box admitted on a content match passes with the same line as an exact match; --json keeps how', async () => {
   const result = await run(parts({ references: [published({ approved: true, compose_match: 'recipe', compose_reference: 'settings recipe 1' })] }));
