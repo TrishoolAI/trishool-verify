@@ -49,7 +49,7 @@ function report({ engine = D('e'), subject = { manifest_hash: MANIFEST, model_re
 }
 
 const MODELS = [{ model_release_id: MODEL_RELEASE, model_id: 'm', box_manifests: [{ box_type: 'gpu-1', manifest_hash: MANIFEST }, { box_type: 'cpu', manifest_hash: 'c'.repeat(64) }] }];
-const BOXES = [{ box_id: 'box-1', box_type: 'gpu-1' }];
+const BOXES = [{ box_id: 'box-1', box_type: 'gpu-1', attestation: { pre_launch: { status: 'none', sha256: null, length: 0 } } }];
 function parts({ fail = {}, engine, subject, quote, models = MODELS, boxes = BOXES, references = [published(), { compose_hash: 'c2', state: 'retired', retired_at: '2026-12-01T00:00:00Z', approved: false }, { compose_hash: null, state: 'upcoming', approved: true }], listStatus = 200 } = {}) {
   const reportOpts = { ...(subject === undefined ? { engine } : { engine, subject }), ...(quote ? { quote } : {}) };
   const calls = { images: [], gpu: 0, channel: 0 };
@@ -384,9 +384,9 @@ test('every line has its plain name, and the lines come in the website\'s order 
   const result = await run(parts(), { gpu: 'fresh' });
 
   assert.ok(result.lines.every((l) => typeof l.name === 'string' && l.name.length > 0));
-  assert.deepEqual(result.lines.map((l) => l.id).slice(0, 8), ['id-1', 'id-2', 'id-3', 'id-6.mlkem', 'id-6', 'id-5', 'id-4', 'release']);
-  assert.deepEqual(result.lines.map((l) => l.name).slice(0, 10), ['Hardware', 'Fresh', 'Fresh', 'Private', 'Private', 'Keys', 'Code', 'Code', 'GPU', 'Model']);
-  assert.ok(result.lines.slice(10).every((l) => l.name === 'Rebuild'));
+  assert.deepEqual(result.lines.map((l) => l.id).slice(0, 9), ['id-1', 'id-2', 'id-3', 'id-6.mlkem', 'id-6', 'id-5', 'id-4', 'release', 'pre-launch']);
+  assert.deepEqual(result.lines.map((l) => l.name).slice(0, 11), ['Hardware', 'Fresh', 'Fresh', 'Private', 'Private', 'Keys', 'Code', 'Code', 'Code', 'GPU', 'Model']);
+  assert.ok(result.lines.slice(11).every((l) => l.name === 'Rebuild'));
 });
 
 // Model (weights), as the website's Check now Model row: the weights hash in the proven keyset
@@ -436,4 +436,27 @@ test('Model: not checked when Hardware, Fresh and Code did not pass (the keyset 
 
   assert.equal(line(result, 'weights').status, 'fail');
   assert.match(line(result, 'weights').detail, /not checked/);
+});
+
+// The gap closed 23 Dec: a listed compose no longer hides the pre-launch status. The box's published proof is judged
+// as enforced admission judges it (shared vectors pre_launch_v1.json), as the website's Code row does.
+test('pre-launch: a listed compose with a flagged, unknown or missing published status is not VERIFIED', async () => {
+  const box = (pre_launch) => [{ box_id: 'box-1', box_type: 'gpu-1', attestation: pre_launch === undefined ? {} : { pre_launch } }];
+  const cases = [
+    [{ status: 'flagged', sha256: 'f'.repeat(64), length: 9 }, 'pre_launch_not_allowed'],
+    [{ status: 'unknown', sha256: null, length: null }, 'pre_launch_unknown'],
+    [undefined, 'pre_launch_unknown'],
+    [{ status: 'allowed', sha256: 'f'.repeat(64), length: 9 }, 'pre_launch_not_allowed'],
+  ];
+  for (const [pre, refusal] of cases) {
+    const result = await run(parts({ boxes: box(pre) }));
+
+    assert.equal(line(result, 'release').status, 'pass');
+    assert.equal(line(result, 'pre-launch').status, 'fail');
+    assert.equal(result.pre_launch.refusal, refusal);
+    assert.equal(result.verified, false);
+  }
+  const none = await run(parts());
+  assert.equal(line(none, 'pre-launch').status, 'pass');
+  assert.equal(none.verified, true);
 });

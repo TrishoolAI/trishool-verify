@@ -47,7 +47,7 @@ Asks the API for a fresh proof made for a random nonce chosen on your machine, t
 | Fresh | the proof was made for your nonce and the box's keys are still in force |
 | Private | a real sealed request to the box's attested key was opened by that box, and its signed receipt matches |
 | Keys | the service that gave the box its keys is on a trusted list fetched at run time, or one you pinned |
-| Code | the code that booted is measured into the quote and is a release Trishool publishes in full |
+| Code | the code that booted is measured into the quote and is a release Trishool publishes in full; its pre-launch script is none or one Trishool reviewed (the published proof's status, judged as enforced admission judges it) |
 | GPU | with `--gpu fresh`: NVIDIA signed fresh evidence over your nonce for the GPUs the box booted with |
 | Model | the weights hash in the proof is the one Trishool publishes for that model |
 | Rebuild | each image the box runs matches what its Dockerfile builds from public source |
