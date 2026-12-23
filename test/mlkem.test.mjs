@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { checkChannel } from '../src/mlkem/check.mjs';
-import { makeBox, keysetOf, fakeGateway, fakeTranscriptOf } from './support/fake-world.mjs';
+import { makeBox, keysetOf, fakeGateway, fakeTranscriptOf, TOKEN_LIFE_MS } from './support/fake-world.mjs';
 
 const honest = makeBox('honest');
 const other = makeBox('other');
@@ -204,7 +204,58 @@ test('passes when the attested box opens our request and answers under our reply
   assert.equal(result.line.id, 'id-6.mlkem');
   assert.match(result.line.detail, new RegExp(honest.replica));
   assert.equal(world.calls.chatHeaders.get('x-trishool-box'), honest.replica);
+  assert.equal(world.calls.chatHeaders.get('x-trishool-route-token'), 'tok-route-1');
+  assert.equal(result.evidence.route_token, 'fresh');
+});
+
+// Online quote checks can take longer than a route token lives: the token must be fetched after
+// them, right before the sealed chat, not kept from the report.
+function slowChecks(clock) {
+  const transcriptOf = fakeTranscriptOf();
+  return async (...args) => {
+    clock.ms += TOKEN_LIFE_MS + 5_000;
+    return transcriptOf(...args);
+  };
+}
+
+test('passes when the online checks outlast the report\'s route token: a fresh token is fetched for the chat', async () => {
+  const clock = { ms: 0 };
+  const world = fakeGateway({ reportBox: honest, clock: () => clock.ms });
+
+  const result = await run(world, { transcriptOf: slowChecks(clock) });
+
+  assert.equal(result.line.status, 'pass', result.line.detail);
+  assert.equal(world.calls.route, 1);
+  assert.equal(world.calls.chatHeaders.get('x-trishool-route-token'), 'tok-route-1');
+});
+
+test('uses the report\'s route token when the gateway\'s route does not list the attested box', async () => {
+  const world = fakeGateway({ reportBox: honest, routeBoxes: [other.replica] });
+
+  const result = await run(world);
+
+  assert.equal(result.line.status, 'pass', result.line.detail);
   assert.equal(world.calls.chatHeaders.get('x-trishool-route-token'), 'tok-1');
+  assert.equal(result.evidence.route_token, 'report');
+});
+
+test('uses the report\'s route token when the gateway has no route endpoint', async () => {
+  const world = fakeGateway({ reportBox: honest, routeBoxes: null });
+
+  const result = await run(world);
+
+  assert.equal(result.line.status, 'pass', result.line.detail);
+  assert.equal(result.evidence.route_token, 'report');
+});
+
+test('says why when only the report\'s token was left and it expired', async () => {
+  const clock = { ms: 0 };
+  const world = fakeGateway({ reportBox: honest, routeBoxes: null, clock: () => clock.ms });
+
+  const result = await run(world, { transcriptOf: slowChecks(clock) });
+
+  assert.equal(result.line.status, 'fail');
+  assert.match(result.line.detail, /403 route_token_refused \(the report's route token had expired/);
 });
 
 test('the result carries no prompt or answer text', async () => {

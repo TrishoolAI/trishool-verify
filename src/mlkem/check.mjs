@@ -62,7 +62,8 @@ async function run(options, evidence, keepLines) {
   evidence.report_http = reportAnswer.status;
   if (!reportAnswer.ok) refuse(`the attestation report answered HTTP ${reportAnswer.status}`);
   const report = await reportAnswer.json();
-  const routeToken = reportAnswer.headers.get(ROUTE_TOKEN);
+  // The report's route token lives a few seconds only; the online checks below can outlast it.
+  const reportRouteToken = reportAnswer.headers.get(ROUTE_TOKEN);
   const transcript = await transcriptOf(report, nonce, { online: true, acceptedComposeHashes });
   keepLines(transcript.lines);
   evidence.phala = transcript.lines.map(({ id, status }) => ({ id, status }));
@@ -87,14 +88,19 @@ async function run(options, evidence, keepLines) {
   if (typeof serverId !== 'string' || serverId === '') refuse('the verified keyset names no box (subject.replica)');
   // trishool.server_id is outside the quote; it must agree with the bound replica, never replace it.
   if (report.trishool?.server_id !== serverId) refuse('the report names another box than its keyset');
-  if (!routeToken) refuse('the gateway gave no route token with the report');
   evidence.e2ee_key_id = key.key_id;
   evidence.server_id = serverId;
 
-  // 3. One real sealed chat to that key, on that box.
+  // 3. One real sealed chat to that key, on that box. The route token is fetched last, right
+  //    before the chat: a fresh one from POST /v1/e2e/route when it lists this box, else the one
+  //    that came with the report.
   const body = { model, messages: [PROBE], max_tokens: MAX_TOKENS, stream: false };
   const sealed = await sealRequest(key.public_key, body);
   evidence.request_blob_sha256 = await sha256Hex(sealed.blob);
+  const freshRouteToken = await routeTokenFor({ gateway, auth, model, serverId, fetch });
+  const routeToken = freshRouteToken ?? reportRouteToken;
+  evidence.route_token = freshRouteToken ? 'fresh' : reportRouteToken ? 'report' : 'none';
+  if (!routeToken) refuse('the gateway gave no route token with the report, and its route does not list the box');
   const chatAnswer = await fetch(`${gateway}/v1/e2e/chat/completions`, {
     method: 'POST',
     headers: { ...auth, 'Content-Type': 'application/json', 'X-Trishool-Box': serverId, 'X-Trishool-Route-Token': routeToken },
@@ -103,7 +109,13 @@ async function run(options, evidence, keepLines) {
   });
   evidence.chat_http = chatAnswer.status;
   const text = await chatAnswer.text();
-  if (!chatAnswer.ok) refuse(`the sealed chat answered HTTP ${chatAnswer.status} ${errorCode(text)}`);
+  if (!chatAnswer.ok) {
+    const code = errorCode(text);
+    const stale = code === 'route_token_refused' && evidence.route_token === 'report'
+      ? ' (the report\'s route token had expired before the chat, and the gateway\'s route did not list this box: run again)'
+      : '';
+    refuse(`the sealed chat answered HTTP ${chatAnswer.status} ${code}${stale}`);
+  }
   const { events, done } = readLines(text);
 
   // 4. The answer opens only under our one-time reply key, which travelled inside the sealed
@@ -152,6 +164,28 @@ async function run(options, evidence, keepLines) {
     `answered under our one-time reply key; receipt ${receipt.receipt_id} signed by ${receipt.key_id} ` +
     `binds request blob ${evidence.request_blob_sha256.slice(0, 16)}… and the answer${digestNote}`
   );
+}
+
+/**
+ * A route token for serverId, fetched now: POST /v1/e2e/route offers a few boxes for the model
+ * with one short-lived token. Undefined when the route does not list this box or cannot be had
+ * (an older gateway, a busy box): the caller falls back to the report's token.
+ */
+async function routeTokenFor({ gateway, auth, model, serverId, fetch }) {
+  try {
+    const answer = await fetch(`${gateway}/v1/e2e/route`, {
+      method: 'POST',
+      headers: { ...auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!answer.ok) return undefined;
+    const route = await answer.json();
+    const listed = Array.isArray(route?.server_ids) && route.server_ids.includes(serverId);
+    return listed && typeof route.route_token === 'string' && route.route_token !== '' ? route.route_token : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The gateway's NDJSON lines: `chunk` (sealed events), `done` (receipts), `failed`. */
