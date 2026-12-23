@@ -268,10 +268,13 @@ export async function verifyReceipt(options) {
   }
 
   // receipt.release: the box release is a published reference with the measured compose.
-  const release = refs.find((r) => r.name === receipt.box.box_release_id && r.compose_hash === composeHash)
-    ?? (content && content.hash === composeHash && content.target.name === receipt.box.box_release_id ? content.target : undefined);
-  const releaseOk = release && release.approved && (!release.approved_at || Date.parse(release.approved_at) <= receipt.times.received_at)
-    && (!release.retired_at || Date.parse(release.retired_at) >= receipt.times.finished_at);
+  const releaseInForce = (r) => r && r.approved && (!r.approved_at || Date.parse(r.approved_at) <= receipt.times.received_at)
+    && (!r.retired_at || Date.parse(r.retired_at) >= receipt.times.finished_at);
+  const exact = refs.find((r) => r.name === receipt.box.box_release_id && r.compose_hash === composeHash);
+  const byContent = content && content.hash === composeHash && content.target.name === receipt.box.box_release_id ? content.target : undefined;
+  // The box's own compose may have been listed once and retired; content still decides (as admission).
+  const release = releaseInForce(exact) || !byContent ? exact ?? byContent : byContent;
+  const releaseOk = releaseInForce(release);
   add('receipt.release', `box release ${receipt.box.box_release_id} is a published reference with the measured compose`, releaseOk ? 'pass' : 'fail',
     !composeHash ? 'not checked: no measured compose (see id-4)'
       : !release ? `no reference on the public list is named ${receipt.box.box_release_id} with compose ${short(composeHash)}`
