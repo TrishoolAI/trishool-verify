@@ -99,7 +99,7 @@ const saved = JSON.parse(readFileSync(new URL('./fixtures/gpu-fresh-20dec.json',
 const savedBootUeid = String(JSON.parse(Buffer.from(saved.attestation.evidence.nvidia.boottime_gpu_evidence[0].evidence, 'hex')).claims[0].ueid);
 const checkSaved = (nras, report = saved) => checkFreshGpu({ report, nonce: saved.nonce, keysetDigest: saved.workload_keyset_digest, fetch: nras.fetch, now: nras.now });
 
-test('saved H100 evidence: a fresh GPU that is not the boot record\'s GPU fails, both UEIDs shown', async () => {
+test('saved GPU evidence: a fresh GPU that is not the boot record\'s GPU fails, both UEIDs shown', async () => {
   const result = await checkSaved(fakeNras({ ueid: '1234567890' }));
 
   assert.equal(result.status, 'fail');
@@ -108,7 +108,7 @@ test('saved H100 evidence: a fresh GPU that is not the boot record\'s GPU fails,
   assert.deepEqual(result.evidence.fresh_ueids, ['1234567890']);
 });
 
-test('saved H100 evidence: a boot record edited to name another GPU no longer matches RTMR3', async () => {
+test('saved GPU evidence: a boot record edited to name another GPU no longer matches RTMR3', async () => {
   const edited = structuredClone(saved);
   const record = JSON.parse(Buffer.from(edited.attestation.evidence.nvidia.boottime_gpu_evidence[0].evidence, 'hex'));
   record.claims[0].ueid = '1234567890';
@@ -120,7 +120,7 @@ test('saved H100 evidence: a boot record edited to name another GPU no longer ma
   assert.match(result.detail, /RTMR3/);
 });
 
-test('saved H100 evidence: the fresh evidence is for our nonce and the same GPU as the boot record: PASS', async () => {
+test('saved GPU evidence: the fresh evidence is for our nonce and the same GPU as the boot record: PASS', async () => {
   const result = await checkSaved(fakeNras({ ueid: savedBootUeid }));
 
   assert.equal(result.status, 'pass', result.detail);

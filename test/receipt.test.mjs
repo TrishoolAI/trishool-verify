@@ -1,5 +1,5 @@
 // trishool-verify receipt: the spec vectors (copies of the miner repo's tests/vectors) for the
-// signature, binding and answer hash, then a real dev receipt end to end with the network parts
+// signature, binding and answer hash, then a synthetic receipt end to end with the network parts
 // (Intel PCCS for the quote, the KMS lists for custody) faked. "No" cases first.
 
 import { test } from 'node:test';
@@ -13,7 +13,7 @@ import { verifyReceipt, formatProblem, reportDataOf, answerHashOf } from '../src
 const read = (name) => JSON.parse(readFileSync(new URL(`./fixtures/${name}`, import.meta.url), 'utf8'));
 const vectors = read('receipt_v2.json');
 const protocol = read('box_protocol_v1.json');
-const dev = read('receipt-22dec.json');
+const dev = read('receipt-sample.json');
 const sessionKey = (b64url) => [{ key_id: `ed25519:${createHash('sha256').update(Buffer.from(b64url, 'base64url')).digest('hex').slice(0, 32)}`, algo: 'ed25519', public_key: Buffer.from(b64url, 'base64url').toString('hex') }];
 
 test('a v2 receipt with one changed field does not verify', async () => {
@@ -123,7 +123,7 @@ test('a request or answer that is not the one bound: fail', async () => {
   assert.equal(result.verified, false);
 });
 
-test('the real dev receipt: every line passes, with the compose replayed for real from its event log', async () => {
+test('the sample receipt: every line passes, with the compose replayed for real from its event log', async () => {
   const result = await verifyReceipt(fakes());
 
   assert.deepEqual(status(result), {
