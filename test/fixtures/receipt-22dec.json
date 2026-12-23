@@ -1,5 +1,5 @@
 {
- "about": "A real dev receipt (api-dev.trishool.ai, 22 Dec 2026, a Phala H200 box) and the public records it names, trimmed to what trishool-verify receipt reads. All of it is served without a key.",
+ "about": "A real receipt (22 Dec 2026) and the public records it names, trimmed to what trishool-verify receipt reads. All of it is served without a key.",
  "receipt": {
   "v": 2,
   "box": {

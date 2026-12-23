@@ -95,7 +95,7 @@ function measuredKeyProvider(report) {
 }
 
 /**
- * Options: report; ownKmsUrls; noOwnKms (the gateway runs no KMS of its own: an empty ownKmsUrls is
+ * Options: report; ownKmsUrls; noOwnKms (no KMS is named for the gateway: an empty ownKmsUrls is
  * then an answer, not a missing source); phalaListUrl (default Phala's); acceptRoots (pinned hex roots);
  * offline (fetch nothing, pinned roots only); getMeta and fetch are injectable for tests.
  */
@@ -130,7 +130,7 @@ async function run({ report, ownKmsUrls = [], noOwnKms = false, phalaListUrl = P
     if (ownRoots.size > 1) unread.push(`our KMS URLs disagree on the root (${own.map((o) => `${o.url}: ${short(o.root)}`).join(', ')}): not used`);
     else if (ownRoots.size === 1) trusted.push({ root: own[0].root, from: `our dstack KMS (GetMeta ${own.map((o) => o.url).join(', ')})` });
     if (ownKmsUrls.length === 0 && !noOwnKms) unread.push('no URL for our own KMS was given');
-    if (noOwnKms) evidence.own_kms = 'none: this gateway runs no KMS of its own (its boxes boot from Phala\'s KMS)';
+    if (noOwnKms) evidence.own_kms = 'none: no KMS is named for this gateway';
     try {
       for (const listed of await phalaList(phalaListUrl, fetch)) trusted.push({ root: listed.root, from: `Phala KMS '${listed.name}' (${phalaListUrl})` });
     } catch (error) {
@@ -145,5 +145,5 @@ async function run({ report, ownKmsUrls = [], noOwnKms = false, phalaListUrl = P
     return `key provider ${short(provider.id)} (measured in RTMR3) = ${match.from}${also}`;
   }
   if (unread.length) refuse(`UNKNOWN: key provider ${short(provider.id)} matches no root we could read, and ${unread.join('; ')}`);
-  refuse(`key provider ${short(provider.id)} is not our KMS, a Phala KMS, or a pinned root: unknown KMS${noOwnKms ? ' (this gateway runs no KMS of its own)' : ''}`);
+  refuse(`key provider ${short(provider.id)} is not our KMS, a Phala KMS, or a pinned root: unknown KMS${noOwnKms ? ' (no KMS is named for this gateway)' : ''}`);
 }

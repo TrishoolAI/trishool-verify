@@ -135,7 +135,7 @@ function selfSigned(privateKey) {
   return `-----BEGIN CERTIFICATE-----\n${cert.toString('base64').match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE-----\n`;
 }
 
-test('#271: each gateway gets its own KMS list: dev names our dev KMS, production none (Phala only)', async () => {
+test('#271: each gateway gets its own KMS list: a fixed list per gateway', async () => {
   const { OWN_KMS } = await import('../src/verify.mjs');
   assert.deepEqual(OWN_KMS['https://api-dev.trishool.ai'], ['https://kms-dev.trishool.ai:8000']);
   assert.deepEqual(OWN_KMS['https://api.trishool.ai'], []);
@@ -149,7 +149,7 @@ test('#271: on a gateway with no KMS of its own, a Phala root passes with no "no
   const other = await run(report(OTHER), sources(), { ownKmsUrls: [], noOwnKms: true });
   assert.equal(other.status, 'fail');
   assert.doesNotMatch(other.detail, /UNKNOWN/);
-  assert.match(other.detail, /unknown KMS \(this gateway runs no KMS of its own\)/);
+  assert.match(other.detail, /unknown KMS \(no KMS is named for this gateway\)/);
 
   const unnamed = await run(report(OTHER), sources(), { ownKmsUrls: [] });
   assert.match(unnamed.detail, /UNKNOWN: .*no URL for our own KMS was given/);

@@ -74,10 +74,10 @@ No release hash to pin or update: the tool follows the releases Trishool publish
 - `--accept-compose <hash>` (repeat, optional): a stricter filter. Only the published releases you
   name pass; one you name that is not published still fails.
 - `--json <file>` or `--json -`: the whole result as JSON: hashes and ids, never prompt or answer text.
-- `--kms-url <url>` (repeat): our dstack KMS to ask for its root key. Default: the KMS of the platform
-  you name: `https://kms-dev.trishool.ai:8000` for `api-dev`; none for `api.trishool.ai`, whose boxes
-  boot from Phala's KMS only (a root there that is not Phala's fails as `unknown KMS`). For any
-  other gateway, give `--kms-url` or `--accept-kms-root`, or a box on its own KMS shows `UNKNOWN`.
+- `--kms-url <url>` (repeat): our dstack KMS to ask for its root key. Default: the KMS list built
+  in for the gateway you name (none for `api.trishool.ai`, where a root on no list fails as
+  `unknown KMS`). For any other gateway, give `--kms-url` or `--accept-kms-root`, or a box on its
+  own KMS shows `UNKNOWN`.
 - `-h`, `--help`: the usage.
 - `--accept-kms-root <hex>` (repeat): also trust this KMS root public key (SPKI DER, hex), like pap's
   `--accept-dstack-kms-root-public-key`.
@@ -226,5 +226,5 @@ npm test
 
 Everything outside (registries, NVIDIA, the gateway, GitHub) is faked; the live runs are in the
 pull request that added this tool. `test/fixtures/` holds copies of the miner repo's Dockerfiles and
-spec vectors, and GPU evidence saved from a dev H100 (public evidence, no prompt text). `@phala/aci-verifier` (Apache-2.0), `@noble/post-quantum` and
+spec vectors, and GPU evidence saved from a live box (public evidence, no prompt text). `@phala/aci-verifier` (Apache-2.0), `@noble/post-quantum` and
 `@noble/ciphers` (MIT) are its only dependencies.

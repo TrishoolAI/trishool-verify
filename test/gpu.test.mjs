@@ -92,10 +92,10 @@ test('passes: NVIDIA-signed, over our nonce, the same GPUs as the measured boot 
   assert.match(line.detail, /1 GPU/);
 });
 
-// Saved evidence from a live dev H100 (gpu=fresh, 20 Dec 2026): the real fresh evidence, boot
+// Saved evidence from a live GPU box (gpu=fresh, 20 Dec 2026): the real fresh evidence, boot
 // record and RTMR3 event. NVIDIA is faked (its tokens carry the UEID it is told), so these test
 // the same-GPU comparison on real data.
-const saved = JSON.parse(readFileSync(new URL('./fixtures/dev-h100-gpu-fresh-20dec.json', import.meta.url), 'utf8'));
+const saved = JSON.parse(readFileSync(new URL('./fixtures/gpu-fresh-20dec.json', import.meta.url), 'utf8'));
 const savedBootUeid = String(JSON.parse(Buffer.from(saved.attestation.evidence.nvidia.boottime_gpu_evidence[0].evidence, 'hex')).claims[0].ueid);
 const checkSaved = (nras, report = saved) => checkFreshGpu({ report, nonce: saved.nonce, keysetDigest: saved.workload_keyset_digest, fetch: nras.fetch, now: nras.now });
 
@@ -193,7 +193,7 @@ test('CPU box that answers gpu_unavailable (it has no GPU to collect from): n/a'
 // event and there is no boot record to compare with. The platform proves its GPUs at join instead
 // and publishes them (count, NRAS result, UEIDs). Here: NVIDIA passes every fresh GPU for our
 // nonce, and they are the GPUs Trishool's list names for this box. The fixture is CONSTRUCTED
-// (see its "about"): no multi-GPU box report exists in our records.
+// (see its "about").
 const ppcie = JSON.parse(readFileSync(new URL('./fixtures/ppcie-8gpu-constructed.json', import.meta.url), 'utf8'));
 const PPCIE_UEIDS = ppcie.published_gpu.reports.map((r) => r.ueid);
 const POLICY_DEFAULT = crypto.createHash('sha256').update('{}').digest('hex');

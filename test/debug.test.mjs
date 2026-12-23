@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { debugQuote as makeDebug } from './support/debug-quote.mjs';
 import { quoteIsDebug, withDebugCheck, DEBUG_TEXT } from '../src/debug.mjs';
 
-const dev = JSON.parse(readFileSync(new URL('./fixtures/dev-receipt-22dec.json', import.meta.url), 'utf8'));
+const dev = JSON.parse(readFileSync(new URL('./fixtures/receipt-22dec.json', import.meta.url), 'utf8'));
 const NORMAL = dev.evidence.evidence.cpu.quote;
 const debugQuote = (q = NORMAL, at = 168) => makeDebug(q, at);
 
