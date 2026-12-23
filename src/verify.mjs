@@ -19,7 +19,6 @@ import { withDebugCheck } from './debug.mjs';
 // is named for that gateway, so a root on no list there is an unknown KMS, not "UNKNOWN: no URL
 // given". Other gateways: pass --kms-url.
 export const OWN_KMS = {
-  'https://api-dev.trishool.ai': ['https://kms-dev.trishool.ai:8000'],
   'https://api.trishool.ai': [],
 };
 // A compose that is no list entry: never equal to a measured hash, so id-4 fails rather than

@@ -1,5 +1,5 @@
 // TDX debug mode fails Hardware (id-1), as the website's Check now and the platform do: bit 0 of
-// td_attributes in the quote. "No" cases first. The debug quote is the real dev quote with that one bit set.
+// td_attributes in the quote. "No" cases first. The debug quote is the sample quote with that one bit set.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,11 +7,11 @@ import { readFileSync } from 'node:fs';
 import { debugQuote as makeDebug } from './support/debug-quote.mjs';
 import { quoteIsDebug, withDebugCheck, DEBUG_TEXT } from '../src/debug.mjs';
 
-const dev = JSON.parse(readFileSync(new URL('./fixtures/receipt-22dec.json', import.meta.url), 'utf8'));
+const dev = JSON.parse(readFileSync(new URL('./fixtures/receipt-sample.json', import.meta.url), 'utf8'));
 const NORMAL = dev.evidence.evidence.cpu.quote;
 const debugQuote = (q = NORMAL, at = 168) => makeDebug(q, at);
 
-test('a debug quote is debug; the real dev quote is not', () => {
+test('a debug quote is debug; the sample quote is not', () => {
   assert.equal(quoteIsDebug(debugQuote()), true);
   assert.equal(quoteIsDebug(NORMAL), false);
 });

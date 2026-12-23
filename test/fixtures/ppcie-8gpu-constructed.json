@@ -1,5 +1,5 @@
 {
- "about": "Constructed, not recorded. event_log = a real single-GPU box RTMR3 event log (22 Dec 2026) as a Protected PCIe box would have it: gpu-policy-hash set to SHA-256 of {\"attest_gpu\":false}, no gpu-attestation event (box_protocol_v1.md, PPCIe proof; platform check_attest_gpu_off_policy). attest_gpu = the miner repo tests/vectors/ppcie_evidence_v1.json AttestGpu body (8 GPUs, synthetic SPDM reports); tests rewrite each entry nonce to theirs. published_gpu = what /v1/public/attestations would list for such a box (count, nras_passed, the UEIDs NVIDIA passed at join).",
+ "about": "Constructed, not recorded. event_log = a single-GPU box RTMR3 event log as a Protected PCIe box would have it: gpu-policy-hash set to SHA-256 of {\"attest_gpu\":false}, no gpu-attestation event (box_protocol_v1.md, PPCIe proof; platform check_attest_gpu_off_policy). attest_gpu = the miner repo tests/vectors/ppcie_evidence_v1.json AttestGpu body (8 GPUs, synthetic SPDM reports); tests rewrite each entry nonce to theirs. published_gpu = what /v1/public/attestations would list for such a box (count, nras_passed, the UEIDs NVIDIA passed at join).",
  "source": {
   "event_log": "a single-GPU box, 22 Dec 2026",
   "attest_gpu": "TrishoolAI/trishool-miner dev tests/vectors/ppcie_evidence_v1.json"
@@ -240,7 +240,7 @@
   ]
  },
  "published_gpu": {
-  "model": "H200",
+  "model": "GPU",
   "count": 8,
   "nras_passed": true,
   "proof": "nras",

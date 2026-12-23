@@ -135,9 +135,9 @@ function selfSigned(privateKey) {
   return `-----BEGIN CERTIFICATE-----\n${cert.toString('base64').match(/.{1,64}/g).join('\n')}\n-----END CERTIFICATE-----\n`;
 }
 
-test('#271: each gateway gets its own KMS list: a fixed list per gateway', async () => {
+test('#271: each gateway gets its own KMS list: only the production gateway is built in, with none', async () => {
   const { OWN_KMS } = await import('../src/verify.mjs');
-  assert.deepEqual(OWN_KMS['https://api-dev.trishool.ai'], ['https://kms-dev.trishool.ai:8000']);
+  assert.deepEqual(Object.keys(OWN_KMS), ['https://api.trishool.ai']);
   assert.deepEqual(OWN_KMS['https://api.trishool.ai'], []);
 });
 

@@ -48,8 +48,8 @@ function report({ engine = D('e'), subject = { manifest_hash: MANIFEST, model_re
   };
 }
 
-const MODELS = [{ model_release_id: MODEL_RELEASE, model_id: 'm', box_manifests: [{ box_type: '1xH200', manifest_hash: MANIFEST }, { box_type: 'cpu', manifest_hash: 'c'.repeat(64) }] }];
-const BOXES = [{ box_id: 'box-1', box_type: '1xH200' }];
+const MODELS = [{ model_release_id: MODEL_RELEASE, model_id: 'm', box_manifests: [{ box_type: 'gpu-1', manifest_hash: MANIFEST }, { box_type: 'cpu', manifest_hash: 'c'.repeat(64) }] }];
+const BOXES = [{ box_id: 'box-1', box_type: 'gpu-1' }];
 function parts({ fail = {}, engine, subject, quote, models = MODELS, boxes = BOXES, references = [published(), { compose_hash: 'c2', state: 'retired', retired_at: '2026-12-01T00:00:00Z', approved: false }, { compose_hash: null, state: 'upcoming', approved: true }], listStatus = 200 } = {}) {
   const reportOpts = { ...(subject === undefined ? { engine } : { engine, subject }), ...(quote ? { quote } : {}) };
   const calls = { images: [], gpu: 0, channel: 0 };
@@ -329,7 +329,7 @@ test('Model: the proof\'s weights hash is the published one for this box type: P
   const model = line(result, 'weights');
   assert.equal(model.status, 'pass');
   assert.equal(model.name, 'Model');
-  assert.match(model.detail, /bbbbbbbbbbbb… = the published manifest for m on 1xH200/);
+  assert.match(model.detail, /bbbbbbbbbbbb… = the published manifest for m on gpu-1/);
   assert.equal(result.lines.indexOf(model), result.lines.findIndex((l) => l.id === 'gpu.fresh') + 1);
   assert.equal(result.verified, true);
 });
