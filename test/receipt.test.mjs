@@ -212,3 +212,14 @@ test('a receipt from a box whose compose differs in a field that is not free: id
   assert.equal(status(result)['receipt.release'], 'fail');
   assert.equal(result.verified, false);
 });
+
+test('a box admitted by content whose own compose was once listed and then retired still verifies by content', async () => {
+  const result = await verifyReceipt(fakes({ fetch: api((d) => {
+    const own = { ...d.public.references[0], name: d.receipt.box.box_release_id, state: 'retired', approved: false, retired_at: '2000-01-01T00:00:00Z' };
+    byContent(d);
+    d.public.references.push(own);
+    return d;
+  }) }));
+
+  assert.equal(status(result)['receipt.release'], 'pass');
+});
