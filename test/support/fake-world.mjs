@@ -139,9 +139,24 @@ export function boxAnswer(box, blobB64, keysetDigest, tamper = {}) {
  * A fake gateway on a fetch function. `reportBox` publishes the report's keyset; `servingBox`
  * answers the sealed chat (a swap or a man in the middle when they differ).
  */
-export function fakeGateway({ reportBox, servingBox = reportBox, keyset = keysetOf(reportBox), tamper = {}, reportServerId }) {
-  const calls = { report: 0, chat: 0, chatHeaders: null };
+/**
+ * A fake gateway. Route tokens behave as the real ones: each names the boxes it offers and lives
+ * TOKEN_LIFE_MS on `clock` (tests move the clock to stand in for slow online checks). `routeBoxes`
+ * is what POST /v1/e2e/route offers (null: the route answers 404, as an older gateway would).
+ */
+export const TOKEN_LIFE_MS = 10_000;
+export function fakeGateway({
+  reportBox, servingBox = reportBox, keyset = keysetOf(reportBox), tamper = {}, reportServerId,
+  routeBoxes = [reportBox.replica], clock = () => 0,
+}) {
+  const calls = { report: 0, route: 0, chat: 0, chatHeaders: null };
   const digest = digestOf(keyset);
+  const tokens = new Map();
+  const issue = (name, boxes) => {
+    tokens.set(name, { boxes, until: clock() + TOKEN_LIFE_MS });
+    return name;
+  };
+  const refused = () => new Response('{"error":{"code":"route_token_refused"}}', { status: 403 });
   const fetch = async (url, init = {}) => {
     const { pathname } = new URL(url);
     if (pathname === '/v1/aci/attestation') {
@@ -151,11 +166,19 @@ export function fakeGateway({ reportBox, servingBox = reportBox, keyset = keyset
         attestation: { workload_keyset: keyset },
         trishool: { server_id: reportServerId ?? reportBox.replica, model: 'm' },
       };
-      return new Response(JSON.stringify(report), { status: 200, headers: { 'x-trishool-route-token': 'tok-1' } });
+      const token = issue('tok-1', [reportServerId ?? reportBox.replica]);
+      return new Response(JSON.stringify(report), { status: 200, headers: { 'x-trishool-route-token': token } });
+    }
+    if (pathname === '/v1/e2e/route' && init.method === 'POST' && routeBoxes !== null) {
+      calls.route += 1;
+      const token = issue(`tok-route-${calls.route}`, routeBoxes);
+      return new Response(JSON.stringify({ server_ids: routeBoxes, route_token: token }), { status: 200 });
     }
     if (pathname === '/v1/e2e/chat/completions' && init.method === 'POST') {
       calls.chat += 1;
       calls.chatHeaders = new Headers(init.headers);
+      const token = tokens.get(calls.chatHeaders.get('x-trishool-route-token'));
+      if (!token || clock() > token.until || !token.boxes.includes(calls.chatHeaders.get('x-trishool-box'))) return refused();
       const { blob } = JSON.parse(init.body);
       const lines = boxAnswer(servingBox, blob, digest, tamper);
       return new Response(lines.map((l) => JSON.stringify(l)).join('\n') + '\n', {
