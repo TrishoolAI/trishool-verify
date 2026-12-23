@@ -197,3 +197,14 @@ export function apartDifferences(text, target) {
   if (!box || !reference) return [];
   return [...rulesOf(target.rules).apart].filter((field) => !same(box[field] ?? null, reference[field] ?? null) || kindOf(box[field] ?? null) !== kindOf(reference[field] ?? null));
 }
+
+/**
+ * Whether a box's pre-launch script is one its published proof shows as reviewed: `allowed` with
+ * that script's sha256, or `none` for no script (absent, null or empty). The platform's guard sets
+ * the status (shared vectors pre_launch_v1.json); only none or allowed passes the Code row.
+ */
+export function reviewedScript(script, shown) {
+  return typeof script === 'string' && script
+    ? shown?.status === 'allowed' && String(shown.sha256 ?? '').toLowerCase() === sha256Hex(script)
+    : shown?.status === 'none';
+}

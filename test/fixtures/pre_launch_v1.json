@@ -1,0 +1,70 @@
+{
+  "version": 1,
+  "about": "Shared vectors for a box's pre-launch script: the status the platform stores on the proof (none, allowed, flagged) against a reviewed SHA-256 list, and whether the proof's Code row passes (only none or allowed). Synthetic composes. The platform's pre-launch guard is the authority; every checker must give the same answer for the same published status.",
+  "allowed": [
+    "0x4CD170152C4CDC851A8D365A7CE19868DFF1006779C2186108E6B7AE0253D8B4",
+    "not-a-hash"
+  ],
+  "cases": [
+    {
+      "title": "no script",
+      "app_compose": "{\n  \"name\": \"example-release\"\n}\n",
+      "expect": {
+        "status": "none",
+        "sha256": null,
+        "code_passes": true,
+        "refusal_when_enforced": null
+      }
+    },
+    {
+      "title": "null script",
+      "app_compose": "{\n  \"name\": \"example-release\",\n  \"pre_launch_script\": null\n}\n",
+      "expect": {
+        "status": "none",
+        "sha256": null,
+        "code_passes": true,
+        "refusal_when_enforced": null
+      }
+    },
+    {
+      "title": "empty script",
+      "app_compose": "{\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"\"\n}\n",
+      "expect": {
+        "status": "none",
+        "sha256": null,
+        "code_passes": true,
+        "refusal_when_enforced": null
+      }
+    },
+    {
+      "title": "reviewed script",
+      "app_compose": "{\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\"\n}\n",
+      "expect": {
+        "status": "allowed",
+        "sha256": "4cd170152c4cdc851a8d365a7ce19868dff1006779c2186108e6b7ae0253d8b4",
+        "code_passes": true,
+        "refusal_when_enforced": null
+      }
+    },
+    {
+      "title": "script not on the reviewed list",
+      "app_compose": "{\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho other\\n\"\n}\n",
+      "expect": {
+        "status": "flagged",
+        "sha256": "7994c7881558bd72c4dfe4fedb9780b955f67b98a0fd675629e1da888bc0d783",
+        "code_passes": false,
+        "refusal_when_enforced": "pre_launch_not_allowed"
+      }
+    },
+    {
+      "title": "script that is not text",
+      "app_compose": "{\n  \"name\": \"example-release\",\n  \"pre_launch_script\": [\n    \"sh\",\n    \"-c\",\n    \"echo ready\"\n  ]\n}\n",
+      "expect": {
+        "status": "flagged",
+        "sha256": "c58c1f0b5a6cbb5c177dbde9931b72e7c290a046198106805536687e7d3ac411",
+        "code_passes": false,
+        "refusal_when_enforced": "pre_launch_not_allowed"
+      }
+    }
+  ]
+}
