@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 
 const b64u = (v) => Buffer.from(typeof v === 'string' ? v : JSON.stringify(v)).toString('base64url');
 
-export function fakeNras({ result = true, ueid = '4370016311', eatNonce, measres = 'success', expired = false, signer } = {}) {
+export function fakeNras({ result = true, ueid = '4370016311', ueids, eatNonce, measres = 'success', expired = false, signer } = {}) {
   const { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-384' });
   const other = crypto.generateKeyPairSync('ec', { namedCurve: 'P-384' }).privateKey;
   const jwk = { ...publicKey.export({ format: 'jwk' }), kid: 'nv-test', alg: 'ES384' };
@@ -25,7 +25,7 @@ export function fakeNras({ result = true, ueid = '4370016311', eatNonce, measres
       const nonce = eatNonce ?? body.nonce;
       return Response.json([
         ['JWT', sign({ 'x-nvidia-overall-att-result': result, eat_nonce: nonce })],
-        { 'GPU-0': sign({ eat_nonce: nonce, measres, ueid, hwmodel: 'GH100 A01 GSP BROM', 'x-nvidia-gpu-driver-version': '595.91.07', 'x-nvidia-gpu-vbios-version': '96.00.DB.00.02', secboot: true, dbgstat: 'disabled' }) },
+        Object.fromEntries((ueids ?? [ueid]).map((id, i) => [`GPU-${i}`, sign({ eat_nonce: nonce, measres, ueid: id, hwmodel: 'GH100 A01 GSP BROM', 'x-nvidia-gpu-driver-version': '595.91.07', 'x-nvidia-gpu-vbios-version': '96.00.DB.00.02', secboot: true, dbgstat: 'disabled' })])),
       ]);
     }
     return new Response('', { status: 404 });

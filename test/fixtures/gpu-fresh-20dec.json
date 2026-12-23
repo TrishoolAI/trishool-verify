@@ -1,5 +1,5 @@
 {
- "note": "Saved from a live dev H100 report (gpu=fresh), 20 Dec 2026, trimmed to what the GPU check reads: the NVIDIA block and the RTMR3 gpu-attestation event. Public evidence (no prompt or answer text).",
+ "note": "Saved from a live GPU box report (gpu=fresh), 20 Dec 2026, trimmed to what the GPU check reads: the NVIDIA block and the RTMR3 gpu-attestation event. Public evidence (no prompt or answer text).",
  "nonce": "0fd884c0e5dcca6b93dfe1496c9fe8ea0296997b1b5267af482627d5ed2606f2",
  "workload_keyset_digest": "sha256:dda235ac9fea347da384b9a907143ec53e6af0bce053ed35377c7196b97d8c8a",
  "attestation": {

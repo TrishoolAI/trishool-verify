@@ -18,7 +18,34 @@ class GpuFailure extends Error {}
 const refuse = (reason) => {
   throw new GpuFailure(reason);
 };
-const line = (status, detail) => ({ id: LINE_ID, title: TITLE, status, detail });
+const PPCIE_TITLE = "GPUs signed by NVIDIA over our nonce; a Protected PCIe box: the GPUs Trishool proved at this box's join";
+const line = (status, detail, title = TITLE) => ({ id: LINE_ID, title, status, detail });
+// dstack measures SHA-256 of the GPU policy into RTMR3 (`gpu-policy-hash`). A Protected PCIe
+// (multi-GPU) box boots with exactly {"attest_gpu":false}: dstack's boot GPU check is off, so
+// there is no boot record and no gpu-attestation event (box_protocol_v1.md "PPCIe proof"; the
+// platform's check_attest_gpu_off_policy).
+const ATTEST_GPU_OFF = crypto.createHash('sha256').update('{"attest_gpu":false}').digest('hex');
+
+/** True when RTMR3's event log (replayed by id-4) shows the PPCIe boot: one gpu-policy-hash event,
+ *  right after compose-hash (and any init-script-hash), equal to SHA-256 of {"attest_gpu":false},
+ *  and no gpu-attestation event. Anything else is the boot-record path. */
+export function bootsWithoutGpuRecord(evidence) {
+  let events;
+  try {
+    events = eventsOf(evidence);
+  } catch {
+    return false;
+  }
+  if (!Array.isArray(events)) return false;
+  const runtime = events.filter((e) => e.imr === 3);
+  const names = runtime.map((e) => e.event);
+  if (names.includes('gpu-attestation') || names.filter((n) => n === 'gpu-policy-hash').length !== 1) return false;
+  const at = names.indexOf('gpu-policy-hash');
+  let before = at;
+  while (before > 0 && names[before - 1] === 'init-script-hash') before -= 1;
+  if (before === 0 || names[before - 1] !== 'compose-hash') return false;
+  return String(runtime[at].event_payload ?? '').toLowerCase() === ATTEST_GPU_OFF;
+}
 
 const eventsOf = (ev) => (typeof ev.event_log === 'string' ? JSON.parse(ev.event_log) : ev.event_log ?? []);
 
@@ -86,19 +113,22 @@ function measuredBootUeids(evidence) {
 }
 
 /** Check the report's fresh GPU evidence. `fetch`, `now` and the NRAS base are injectable. */
-export async function checkFreshGpu({ report, nonce, keysetDigest, fetch = globalThis.fetch, now = Date.now, nras = NRAS }) {
+export async function checkFreshGpu({ report, nonce, keysetDigest, publishedGpu = null, fetch = globalThis.fetch, now = Date.now, nras = NRAS }) {
   const evidence = { };
   const cpu = cpuBoxReason(report?.attestation?.evidence);
   if (cpu) {
     evidence.cpu_box = true;
     return { ...line('n/a', cpu), evidence };
   }
+  const ppcie = bootsWithoutGpuRecord(report?.attestation?.evidence);
+  const title = ppcie ? PPCIE_TITLE : TITLE;
+  if (ppcie) evidence.gpu_proof = 'ppcie';
   try {
     const detail = await run();
-    return { ...line('pass', detail), evidence };
+    return { ...line('pass', detail, title), evidence };
   } catch (error) {
     if (!(error instanceof GpuFailure)) throw error;
-    return { ...line('fail', error.message), evidence };
+    return { ...line('fail', error.message, title), evidence };
   }
 
   async function run() {
@@ -115,7 +145,7 @@ export async function checkFreshGpu({ report, nonce, keysetDigest, fetch = globa
     const list = decodeJson(bundles[0].evidence);
     if (!Array.isArray(list) || list.length === 0) refuse('the fresh GPU evidence lists no GPUs');
     if (list.some((g) => String(g.nonce).toLowerCase() !== expected)) refuse('the fresh GPU evidence was collected for another nonce');
-    const bootUeids = measuredBootUeids(ev);
+    const bootUeids = ppcie ? null : measuredBootUeids(ev);
 
     const answer = await fetch(`${nras}/v3/attest/gpu`, {
       method: 'POST',
@@ -141,6 +171,7 @@ export async function checkFreshGpu({ report, nonce, keysetDigest, fetch = globa
     }
     if (gpus.length !== list.length) refuse(`NVIDIA judged ${gpus.length} GPUs, the evidence has ${list.length}`);
     evidence.gpus = gpus;
+    if (ppcie) return ppcieVerdict(gpus, expected);
     // Same GPUs: the UEIDs NVIDIA signed for our nonce are exactly the boot record's (RTMR3).
     const fresh = gpus.map((g) => g.ueid).sort();
     const boot = [...bootUeids].sort();
@@ -150,5 +181,24 @@ export async function checkFreshGpu({ report, nonce, keysetDigest, fetch = globa
     if (!evidence.same_gpus_as_boot) refuse(`the fresh GPUs (UEIDs ${fresh.join(', ')}) are not the GPUs of the measured boot record (${boot.join(', ')})`);
     const models = [...new Set(gpus.map((g) => g.hwmodel))].join(', ');
     return `${gpus.length} GPU${gpus.length === 1 ? '' : 's'} (${models}, driver ${gpus[0].driver}) passed NRAS v3 for our nonce ${expected.slice(0, 16)}…; tokens verify under NVIDIA's JWKS; same GPU${gpus.length === 1 ? '' : 's'} as the boot record in RTMR3: PASS (UEID ${fresh.map((u) => `${u.slice(0, 8)}…`).join(', ')})`;
+  }
+
+  // PPCIe: no boot record exists (measured), so the fresh GPUs are held to what Trishool's platform
+  // proved at this box's join and publishes: its NRAS result, GPU count and UEIDs (the platform
+  // checks the count against the box type's GPU layout). As on the website's GPU row, this rests
+  // on the platform's join proof; NVIDIA's evidence alone does not bind a GPU to this TD.
+  function ppcieVerdict(gpus, expected) {
+    const fresh = gpus.map((g) => g.ueid).sort();
+    evidence.fresh_ueids = fresh;
+    if (new Set(fresh).size !== fresh.length) refuse('NVIDIA judged the same GPU (UEID) more than once');
+    if (!publishedGpu) refuse("a Protected PCIe box (no boot record, measured): this box is not on Trishool's list, so there is nothing to hold its GPUs to");
+    if (publishedGpu.nras_passed !== true) refuse("a Protected PCIe box (no boot record, measured): Trishool's list does not show its join GPU proof passing NVIDIA");
+    const published = (publishedGpu.reports ?? []).map((r) => String(r.ueid ?? '')).filter(Boolean).sort();
+    evidence.published_ueids = published;
+    if (fresh.length !== publishedGpu.count) refuse(`a Protected PCIe box (no boot record, measured): NVIDIA passed ${fresh.length} GPUs, Trishool's list says ${publishedGpu.count}`);
+    if (published.length !== fresh.length) refuse(`a Protected PCIe box (no boot record, measured): Trishool's list names ${published.length} GPU UEIDs for this box, not ${fresh.length}`);
+    if (JSON.stringify(published) !== JSON.stringify(fresh)) refuse(`a Protected PCIe box (no boot record, measured): the fresh GPUs (UEIDs ${fresh.map((u) => `${u.slice(0, 8)}…`).join(', ')}) are not the GPUs Trishool's list names for this box`);
+    const models = [...new Set(gpus.map((g) => g.hwmodel))].join(', ');
+    return `${gpus.length} GPUs (${models}, driver ${gpus[0].driver}) passed NRAS v3 for our nonce ${expected.slice(0, 16)}…; tokens verify under NVIDIA's JWKS. Protected PCIe box: booted with {"attest_gpu":false} (measured in RTMR3), so no boot record to compare; they are the ${gpus.length} GPUs Trishool's list names for this box (its join proof, NVIDIA passed): PASS`;
   }
 }

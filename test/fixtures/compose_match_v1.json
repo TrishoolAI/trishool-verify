@@ -1,0 +1,348 @@
+{
+  "version": 1,
+  "about": "Shared vectors for a box compose against one published release: passes when its text is what was measured (sha256 = the measured compose hash) and differs from the release's text only in the fields its rules leave free; with a non-empty init_scripts list (SHA-256 of reviewed host-written init scripts), init_script may differ when every script in both is on it, and a box script not on it is refused init_script_unknown. Synthetic composes. The platform's admission check is the authority; every checker must give the same pass and reason.",
+  "reference": {
+    "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+    "compose_hash": "288560c3295909617cd940d25e0e1231ac0aaf93d1a4645af58c7c038fbcf1b8"
+  },
+  "rules": {
+    "strict": {
+      "free_fields": [
+        "name",
+        "salt"
+      ],
+      "extra_envs": [],
+      "checked_apart": [],
+      "init_scripts": []
+    },
+    "wide": {
+      "free_fields": [
+        "default_gateway_domain",
+        "features",
+        "gateway_enabled",
+        "name",
+        "public_sysinfo",
+        "public_tcbinfo",
+        "salt",
+        "storage_discard",
+        "storage_fs",
+        "swap_size",
+        "tproxy_enabled"
+      ],
+      "extra_envs": [
+        "DSTACK_DOCKER_PASSWORD",
+        "DSTACK_DOCKER_REGISTRY",
+        "DSTACK_DOCKER_USERNAME"
+      ],
+      "checked_apart": [
+        "pre_launch_script"
+      ],
+      "init_scripts": [
+        "30a1360bbd44535285d4f56306a96b7139b33c3ad224bca3089c013b6e31ca68",
+        "c490fe1ae0d962e87a1c9119d245b3d2af785d5ec475e6a1ea716110d9043a65"
+      ]
+    }
+  },
+  "cases": [
+    {
+      "title": "exact text (strict)",
+      "rules": "strict",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "288560c3295909617cd940d25e0e1231ac0aaf93d1a4645af58c7c038fbcf1b8",
+      "expect": {
+        "pass": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "name and salt changed (strict)",
+      "rules": "strict",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"miner-box-7\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"bb\"\n}\n",
+      "measured_compose_hash": "7c1d428f67427e5601157efee5a68e456b87c914d695fcbf67e11ffd6da41d94",
+      "expect": {
+        "pass": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "name and salt changed (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"miner-box-7\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"bb\"\n}\n",
+      "measured_compose_hash": "7c1d428f67427e5601157efee5a68e456b87c914d695fcbf67e11ffd6da41d94",
+      "expect": {
+        "pass": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "gateway flag changed (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": false,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "553ab256112a41052946a1a925b92ce509047de5e0297879ba19e300dbdfdfd2",
+      "expect": {
+        "pass": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "gateway flag changed (strict)",
+      "rules": "strict",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": false,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "553ab256112a41052946a1a925b92ce509047de5e0297879ba19e300dbdfdfd2",
+      "expect": {
+        "pass": false,
+        "reason": "gateway_enabled"
+      }
+    },
+    {
+      "title": "free field dropped (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "9b10d7425b96c4ce34e1ac327dbb417176fcbf7f9306b31e3c997575d7cbcd2d",
+      "expect": {
+        "pass": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "registry login env allowed (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\",\n    \"DSTACK_DOCKER_USERNAME\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "9d520d17267dc1073e8eda3144618cc7c281cc98fbbfa5010c8ffdf241acc508",
+      "expect": {
+        "pass": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "registry login env allowed (strict)",
+      "rules": "strict",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\",\n    \"DSTACK_DOCKER_USERNAME\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "9d520d17267dc1073e8eda3144618cc7c281cc98fbbfa5010c8ffdf241acc508",
+      "expect": {
+        "pass": false,
+        "reason": "allowed_envs"
+      }
+    },
+    {
+      "title": "other env allowed (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\",\n    \"LD_PRELOAD\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "faaef5bcf380589f8a8dcc4424696c64179449972314cfdf32ba9e1568421b77",
+      "expect": {
+        "pass": false,
+        "reason": "allowed_envs"
+      }
+    },
+    {
+      "title": "miner key env missing (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "dd303aa9a7dea91a6015d47f03443130eb10b9e6467ab9a2a50a266b1f1dd893",
+      "expect": {
+        "pass": false,
+        "reason": "allowed_envs"
+      }
+    },
+    {
+      "title": "image digest changed (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:2222222222222222222222222222222222222222222222222222222222222222\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "a466781dc75268ca9b22ebf69d40eaabe427b8c5a361a9f499a81f2c8f2083b0",
+      "expect": {
+        "pass": false,
+        "reason": "docker_compose_file"
+      }
+    },
+    {
+      "title": "compose file lost its final newline (strict)",
+      "rules": "strict",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "b06aaa6b689ceab1bea0c3e8154520677f2b941b4b04848c06bbc32d0bd2e8b3",
+      "expect": {
+        "pass": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "pre-launch script changed (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho other\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "eb0cc772e107f2a2bb419441cf5665d412801930a41f2e63dfbe271a71d7f76f",
+      "expect": {
+        "pass": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "pre-launch script changed (strict)",
+      "rules": "strict",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho other\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "eb0cc772e107f2a2bb419441cf5665d412801930a41f2e63dfbe271a71d7f76f",
+      "expect": {
+        "pass": false,
+        "reason": "pre_launch_script"
+      }
+    },
+    {
+      "title": "init script now another reviewed one (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v2\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "fd8aebaafbf7b9568d6d0d30b72606622300b78ac2f743cc13cbcf99816c6bd4",
+      "expect": {
+        "pass": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "init script now another reviewed one (strict)",
+      "rules": "strict",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v2\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "fd8aebaafbf7b9568d6d0d30b72606622300b78ac2f743cc13cbcf99816c6bd4",
+      "expect": {
+        "pass": false,
+        "reason": "init_script"
+      }
+    },
+    {
+      "title": "init script as one text (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": \"#!/bin/sh\\n# host check v1\\n\",\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "23cedd9e84eda43fb2db41f92410420ab07e9dd3406c0e3121c244bb44122ccc",
+      "expect": {
+        "pass": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "init script removed (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "9514942b77e0622869ac4fbe75cf88806be335c9d368ed3aab17b6cebdc5afa2",
+      "expect": {
+        "pass": true,
+        "reason": null
+      }
+    },
+    {
+      "title": "init script not reviewed (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\necho added\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "a881871e230e88986aa371ff9d8b3f7cb948eb3c6b76bedc3529568fef849042",
+      "expect": {
+        "pass": false,
+        "reason": "init_script_unknown"
+      }
+    },
+    {
+      "title": "reviewed init script plus another (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\",\n    \"#!/bin/sh\\necho added\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "c15f7fc8abce77d63c3a713507968bc2b4a476917b39619a178301b3b8011e61",
+      "expect": {
+        "pass": false,
+        "reason": "init_script_unknown"
+      }
+    },
+    {
+      "title": "init script not reviewed (strict)",
+      "rules": "strict",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\necho added\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "a881871e230e88986aa371ff9d8b3f7cb948eb3c6b76bedc3529568fef849042",
+      "expect": {
+        "pass": false,
+        "reason": "init_script"
+      }
+    },
+    {
+      "title": "kms turned off (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": false,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "12b9f0296578b422ea753f2a3a8f87b91ea97ba703ce63a28c0447db2b28a3d9",
+      "expect": {
+        "pass": false,
+        "reason": "kms_enabled"
+      }
+    },
+    {
+      "title": "boolean written as a number (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": 0,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "06435201f8325c42bf416506b1ea5a069617e973340de5e7fa7c3f0a195e9325",
+      "expect": {
+        "pass": false,
+        "reason": "public_logs"
+      }
+    },
+    {
+      "title": "integer written as a float (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2.0,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "6ae8dfda5b71ed1bd2122c2775c312fdd8903729f811fda76210f3d7487f4485",
+      "expect": {
+        "pass": false,
+        "reason": "manifest_version"
+      }
+    },
+    {
+      "title": "free field of the wrong type (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": 7,\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "7526e95765e8eeffe1d1fa0eb675399238784c7e5b2d5c38ca157c48fa4060d0",
+      "expect": {
+        "pass": false,
+        "reason": "name"
+      }
+    },
+    {
+      "title": "unknown field added (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\",\n  \"extra_field\": \"x\"\n}\n",
+      "measured_compose_hash": "22fe8e5f99d5fc5a1678fbf32d8915654a4e01910f70458cc10172201d6e3e04",
+      "expect": {
+        "pass": false,
+        "reason": "extra_field"
+      }
+    },
+    {
+      "title": "duplicate key (wide)",
+      "rules": "wide",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"example-release\",\n  \"name\": \"again\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "09537563b38159bc0a4e6ebbed776c7e1905482f7ac34b3b58b175743c5e5ac8",
+      "expect": {
+        "pass": false,
+        "reason": "not_app_compose"
+      }
+    },
+    {
+      "title": "not JSON (wide)",
+      "rules": "wide",
+      "app_compose": "services: {}\n",
+      "measured_compose_hash": "fa6ccea1ca4e3a031d9e99f25cc05db803aa9bac642c000ddab14f6d9da54b52",
+      "expect": {
+        "pass": false,
+        "reason": "not_app_compose"
+      }
+    },
+    {
+      "title": "not an object (wide)",
+      "rules": "wide",
+      "app_compose": "[1, 2]\n",
+      "measured_compose_hash": "1fb3ffcf3df89e31f56932d4a64a23eede8a2f6707898bf14d1fc42a78286868",
+      "expect": {
+        "pass": false,
+        "reason": "not_app_compose"
+      }
+    },
+    {
+      "title": "text is not what was measured (strict)",
+      "rules": "strict",
+      "app_compose": "{\n  \"allowed_envs\": [\n    \"TRISHOOL_MINER_KEY\"\n  ],\n  \"docker_compose_file\": \"services:\\n  app:\\n    image: \\\"registry.example/app@sha256:1111111111111111111111111111111111111111111111111111111111111111\\\"\\n    environment:\\n      TRISHOOL_MINER_KEY: \\\"${TRISHOOL_MINER_KEY}\\\"\\n      TRISHOOL_SSH_CA_PUBKEYS: \\\"\\\"\\n      TRISHOOL_TEE_MODE: \\\"dstack\\\"\\n      TRISHOOL_ALLOW_INSECURE_LINE: \\\"false\\\"\\n\",\n  \"features\": [\n    \"kms\"\n  ],\n  \"gateway_enabled\": true,\n  \"init_script\": [\n    \"#!/bin/sh\\n# host check v1\\n\"\n  ],\n  \"kms_enabled\": true,\n  \"key_provider\": \"kms\",\n  \"local_key_provider_enabled\": false,\n  \"manifest_version\": 2,\n  \"name\": \"miner-box-7\",\n  \"pre_launch_script\": \"#!/bin/sh\\necho ready\\n\",\n  \"public_logs\": false,\n  \"public_sysinfo\": true,\n  \"runner\": \"docker-compose\",\n  \"salt\": \"aa\"\n}\n",
+      "measured_compose_hash": "97a7b6212f418f1cc0fbb28d871740cf5bd90426b78c02b15a245a534a292a79",
+      "expect": {
+        "pass": false,
+        "reason": "not_measured"
+      }
+    }
+  ]
+}

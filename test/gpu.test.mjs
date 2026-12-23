@@ -92,14 +92,14 @@ test('passes: NVIDIA-signed, over our nonce, the same GPUs as the measured boot 
   assert.match(line.detail, /1 GPU/);
 });
 
-// Saved evidence from a live dev H100 (gpu=fresh, 20 Dec 2026): the real fresh evidence, boot
+// Saved evidence from a live GPU box (gpu=fresh, 20 Dec 2026): the real fresh evidence, boot
 // record and RTMR3 event. NVIDIA is faked (its tokens carry the UEID it is told), so these test
 // the same-GPU comparison on real data.
-const saved = JSON.parse(readFileSync(new URL('./fixtures/dev-h100-gpu-fresh-20dec.json', import.meta.url), 'utf8'));
+const saved = JSON.parse(readFileSync(new URL('./fixtures/gpu-fresh-20dec.json', import.meta.url), 'utf8'));
 const savedBootUeid = String(JSON.parse(Buffer.from(saved.attestation.evidence.nvidia.boottime_gpu_evidence[0].evidence, 'hex')).claims[0].ueid);
 const checkSaved = (nras, report = saved) => checkFreshGpu({ report, nonce: saved.nonce, keysetDigest: saved.workload_keyset_digest, fetch: nras.fetch, now: nras.now });
 
-test('saved H100 evidence: a fresh GPU that is not the boot record\'s GPU fails, both UEIDs shown', async () => {
+test('saved GPU evidence: a fresh GPU that is not the boot record\'s GPU fails, both UEIDs shown', async () => {
   const result = await checkSaved(fakeNras({ ueid: '1234567890' }));
 
   assert.equal(result.status, 'fail');
@@ -108,7 +108,7 @@ test('saved H100 evidence: a fresh GPU that is not the boot record\'s GPU fails,
   assert.deepEqual(result.evidence.fresh_ueids, ['1234567890']);
 });
 
-test('saved H100 evidence: a boot record edited to name another GPU no longer matches RTMR3', async () => {
+test('saved GPU evidence: a boot record edited to name another GPU no longer matches RTMR3', async () => {
   const edited = structuredClone(saved);
   const record = JSON.parse(Buffer.from(edited.attestation.evidence.nvidia.boottime_gpu_evidence[0].evidence, 'hex'));
   record.claims[0].ueid = '1234567890';
@@ -120,7 +120,7 @@ test('saved H100 evidence: a boot record edited to name another GPU no longer ma
   assert.match(result.detail, /RTMR3/);
 });
 
-test('saved H100 evidence: the fresh evidence is for our nonce and the same GPU as the boot record: PASS', async () => {
+test('saved GPU evidence: the fresh evidence is for our nonce and the same GPU as the boot record: PASS', async () => {
   const result = await checkSaved(fakeNras({ ueid: savedBootUeid }));
 
   assert.equal(result.status, 'pass', result.detail);
@@ -186,4 +186,86 @@ test('CPU box that answers gpu_unavailable (it has no GPU to collect from): n/a'
   const line = await checkReport(fakeNras(), cpuReport({ nvidia: { nonce: GPU_NONCE, attest_gpu: '', error: 'gpu_unavailable' } }));
 
   assert.equal(line.status, 'n/a', line.detail);
+});
+
+// A multi-GPU box on Protected PCIe (box_protocol_v1.md "PPCIe proof"; platform multi_gpu.py):
+// it boots with dstack's GPU policy exactly {"attest_gpu":false}, so RTMR3 has no gpu-attestation
+// event and there is no boot record to compare with. The platform proves its GPUs at join instead
+// and publishes them (count, NRAS result, UEIDs). Here: NVIDIA passes every fresh GPU for our
+// nonce, and they are the GPUs Trishool's list names for this box. The fixture is CONSTRUCTED
+// (see its "about").
+const ppcie = JSON.parse(readFileSync(new URL('./fixtures/ppcie-8gpu-constructed.json', import.meta.url), 'utf8'));
+const PPCIE_UEIDS = ppcie.published_gpu.reports.map((r) => r.ueid);
+const POLICY_DEFAULT = crypto.createHash('sha256').update('{}').digest('hex');
+
+function ppcieReport({ events = ppcie.event_log, nonce = GPU_NONCE } = {}) {
+  const list = JSON.parse(Buffer.from(ppcie.attest_gpu.bundles[0].evidence, 'hex')).map((g) => ({ ...g, nonce }));
+  const bundles = [{ ...ppcie.attest_gpu.bundles[0], evidence: Buffer.from(JSON.stringify(list)).toString('hex') }];
+  return { attestation: { evidence: { app_compose: GPU_COMPOSE, event_log: JSON.stringify(events), nvidia: { nonce: GPU_NONCE, attest_gpu: { bundles } } } } };
+}
+const checkPpcie = (nras, { report = ppcieReport(), publishedGpu = ppcie.published_gpu } = {}) =>
+  checkFreshGpu({ report, nonce: NONCE, keysetDigest: KEYSET, fetch: nras.fetch, now: nras.now, publishedGpu });
+
+test('PPCIe 8-GPU box: every GPU passed NVIDIA for our nonce and they are the GPUs Trishool proved at join: PASS', async () => {
+  const result = await checkPpcie(fakeNras({ ueids: PPCIE_UEIDS }));
+
+  assert.equal(result.status, 'pass', result.detail);
+  assert.match(result.detail, /8 GPUs/);
+  assert.match(result.detail, /Protected PCIe/);
+  assert.match(result.detail, /no boot record/);
+  assert.equal(result.evidence.gpu_proof, 'ppcie');
+});
+
+test('PPCIe: a fresh GPU that is not one Trishool\'s list names for this box fails', async () => {
+  const result = await checkPpcie(fakeNras({ ueids: [...PPCIE_UEIDS.slice(0, 7), '999'] }));
+
+  assert.equal(result.status, 'fail');
+  assert.match(result.detail, /not the GPUs Trishool's list/);
+});
+
+test('PPCIe: fewer GPUs than the box\'s published count fails', async () => {
+  const report = ppcieReport();
+  const list = JSON.parse(Buffer.from(report.attestation.evidence.nvidia.attest_gpu.bundles[0].evidence, 'hex')).slice(0, 4);
+  report.attestation.evidence.nvidia.attest_gpu.bundles[0].evidence = Buffer.from(JSON.stringify(list)).toString('hex');
+
+  const result = await checkPpcie(fakeNras({ ueids: PPCIE_UEIDS.slice(0, 4) }), { report });
+
+  assert.equal(result.status, 'fail');
+  assert.match(result.detail, /4 GPUs, Trishool's list says 8/);
+});
+
+test('PPCIe: the same GPU twice is refused', async () => {
+  const result = await checkPpcie(fakeNras({ ueids: [...PPCIE_UEIDS.slice(0, 7), PPCIE_UEIDS[0]] }));
+
+  assert.equal(result.status, 'fail');
+});
+
+test('PPCIe: a box not on Trishool\'s list, or one whose join proof did not pass NVIDIA, fails', async () => {
+  for (const publishedGpu of [null, { ...ppcie.published_gpu, nras_passed: false }, { ...ppcie.published_gpu, reports: [] }]) {
+    const result = await checkPpcie(fakeNras({ ueids: PPCIE_UEIDS }), { publishedGpu });
+    assert.equal(result.status, 'fail', JSON.stringify(publishedGpu));
+  }
+});
+
+test('the PPCIe path needs the measured policy to be exactly {"attest_gpu":false}, right after compose-hash', async () => {
+  const swap = (payload) => ppcie.event_log.map((e) => (e.event === 'gpu-policy-hash' ? { ...e, event_payload: payload } : e));
+  const moved = (() => {
+    const events = ppcie.event_log.filter((e) => e.event !== 'gpu-policy-hash');
+    const policy = ppcie.event_log.find((e) => e.event === 'gpu-policy-hash');
+    return [...events.slice(0, -1), policy, events.at(-1)];
+  })();
+  for (const events of [swap(POLICY_DEFAULT), moved, ppcie.event_log.filter((e) => e.event !== 'gpu-policy-hash')]) {
+    const result = await checkPpcie(fakeNras({ ueids: PPCIE_UEIDS }), { report: ppcieReport({ events }) });
+    assert.equal(result.status, 'fail');
+    assert.match(result.detail, /boot GPU record|gpu-attestation/);
+  }
+});
+
+test('a single-GPU box still needs its boot record, even with a published GPU list', async () => {
+  const block = nvidiaBlock(GPU_NONCE, { measuredSha: '0'.repeat(64) });
+
+  const result = await checkFreshGpu({ report: report(block), nonce: NONCE, keysetDigest: KEYSET, ...fakeNras(), publishedGpu: { count: 1, nras_passed: true, reports: [{ ueid: '4370016311' }] } });
+
+  assert.equal(result.status, 'fail');
+  assert.match(result.detail, /RTMR3/);
 });
