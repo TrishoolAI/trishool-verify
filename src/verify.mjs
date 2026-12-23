@@ -11,7 +11,7 @@ import { checkFreshGpu as freshGpuCheck } from './gpu.mjs';
 import { checkImage as imageCheck } from './image/check.mjs';
 import { checkKeyCustody as custodyCheck } from './custody.mjs';
 import { checkRelease, followedHashes } from './release.mjs';
-import { apartDifferences, matchCompose, matchTargets, sha256Hex } from './compose.mjs';
+import { apartDifferences, matchCompose, matchTargets, reviewedScript, sha256Hex } from './compose.mjs';
 import { named } from './names.mjs';
 import { checkWeights } from './model.mjs';
 import { withDebugCheck } from './debug.mjs';
@@ -56,9 +56,7 @@ export function contentMatch({ report, references, accepted, given, publicList, 
   const script = JSON.parse(text).pre_launch_script;
   const listed = [...(publicList.boxes ?? []), ...(publicList.last_proven ?? [])].find((b) => serverId && b.box_id === serverId);
   const shown = listed?.attestation?.pre_launch ?? null;
-  const reviewed = typeof script === 'string' && script
-    ? shown?.status === 'allowed' && String(shown.sha256 ?? '').toLowerCase() === sha256Hex(script)
-    : shown?.status === 'none';
+  const reviewed = reviewedScript(script, shown);
   return { hash, target, problem: reviewed ? null : `the box's pre-launch script is not one Trishool reviewed (its published proof says ${shown?.status ?? 'nothing'})` };
 }
 
