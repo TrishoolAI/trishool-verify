@@ -13,7 +13,7 @@
   },
   "type": "module",
   "bin": {
-    "trishool-verify": "./bin/trishool-verify.mjs"
+    "trishool-verify": "bin/trishool-verify.mjs"
   },
   "files": [
     "bin/",
