@@ -38,3 +38,13 @@ test('only current, approved releases with text and rules are matched against', 
   assert.equal(matchTargets(references).length, 1);
   assert.deepEqual(matchTargets(references)[0].rules, vectors.rules.strict);
 });
+
+test('a reviewed init script list is read as sha256 hex only; anything else is dropped', () => {
+  const reference = JSON.parse(vectors.reference.app_compose);
+  const other = '#!/bin/sh\necho added\n';
+  const box = JSON.stringify({ ...reference, init_script: [other] });
+  const rules = { ...vectors.rules.wide, init_scripts: [...vectors.rules.wide.init_scripts, 'not-a-hash', sha256Hex(other).toUpperCase()] };
+
+  assert.equal(matchCompose(box, sha256Hex(box), [target(rules)]).reason, null);
+  assert.equal(matchCompose(box, sha256Hex(box), [target({ ...rules, init_scripts: ['not-a-hash'] })]).reason, 'init_script');
+});
