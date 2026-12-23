@@ -17,6 +17,7 @@ import { answerSha256, sha256Hex, sortedJson } from './mlkem/scheme.mjs';
 import { checkKeyCustody as custodyCheck } from './custody.mjs';
 import { OWN_KMS } from './verify.mjs';
 import { named } from './names.mjs';
+import { apartDifferences, matchCompose, matchTargets, sha256Hex as textSha256 } from './compose.mjs';
 
 const TIMEOUT_MS = 120_000;
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -232,6 +233,10 @@ export async function verifyReceipt(options) {
     accepted = refs.filter((r) => r.approved && typeof r.compose_hash === 'string').map((r) => r.compose_hash.toLowerCase());
     notes.push(`compose checked against the ${accepted.length} approved hash(es) on Trishool's list (${base}/v1/public/attestations); --accept-compose narrows it`);
   }
+  // A compose on no list is accepted when its measured text matches a published release's as
+  // admission matches it (compose.mjs); one that differs in a field left to another check is not.
+  const content = contentOf(evidence.app_compose, refs, accepted, options.acceptedComposeHashes ?? []);
+  if (content) accepted = [...accepted, content.hash];
 
   // id-4: the event log replays to the quote's RTMR3 and names an accepted compose.
   let composeHash;
@@ -263,7 +268,8 @@ export async function verifyReceipt(options) {
   }
 
   // receipt.release: the box release is a published reference with the measured compose.
-  const release = refs.find((r) => r.name === receipt.box.box_release_id && r.compose_hash === composeHash);
+  const release = refs.find((r) => r.name === receipt.box.box_release_id && r.compose_hash === composeHash)
+    ?? (content && content.hash === composeHash && content.target.name === receipt.box.box_release_id ? content.target : undefined);
   const releaseOk = release && release.approved && (!release.approved_at || Date.parse(release.approved_at) <= receipt.times.received_at)
     && (!release.retired_at || Date.parse(release.retired_at) >= receipt.times.finished_at);
   add('receipt.release', `box release ${receipt.box.box_release_id} is a published reference with the measured compose`, releaseOk ? 'pass' : 'fail',
@@ -310,4 +316,15 @@ export async function verifyReceipt(options) {
     result.verified = counted.length > 0 && counted.every((l) => l.status === 'pass') && ['receipt.signature', 'id-1', 'id-2', 'id-4'].every((id) => lines.some((l) => l.id === id));
     return result;
   }
+}
+
+/** The published release a receipt's measured app-compose matches by content: {hash, target}, or
+ * null (no text, already accepted, not in your --accept-compose, no match, or a field the release
+ * leaves to another check differs: a receipt carries no proof of that check, so it fails closed). */
+function contentOf(text, refs, accepted, given) {
+  if (typeof text !== 'string') return null;
+  const hash = textSha256(text);
+  if (accepted.includes(hash) || (given.length && !given.includes(hash))) return null;
+  const { target } = matchCompose(text, hash, matchTargets(refs));
+  return target && apartDifferences(text, target).length === 0 ? { hash, target } : null;
 }

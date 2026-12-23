@@ -192,6 +192,75 @@ test('release: a box admitted on a content match passes with the same line as an
   assert.deepEqual([result.release.compose_match, result.release.compose_reference], ['recipe', 'settings recipe 1']);
 });
 
+// A box admitted by content: its compose is on no list, but differs from a published release's only
+// in fields that release's rules leave free (the website's Code row and the platform give PASS).
+const RELEASE = JSON.stringify({ ...JSON.parse(COMPOSE), name: 'release-name' });
+const SCRIPTED = JSON.stringify({ ...JSON.parse(COMPOSE), name: 'release-name', pre_launch_script: 'echo ok' });
+const STRICT = { free_fields: ['name', 'salt'], extra_envs: [], checked_apart: [] };
+const WIDE = { free_fields: ['name', 'salt'], extra_envs: [], checked_apart: ['pre_launch_script'] };
+const release = (over = {}) => published({ name: 'box-rel-2', state: 'upcoming', compose_hash: createHash('sha256').update(RELEASE).digest('hex'), app_compose: RELEASE, compose_rules: STRICT, ...over });
+const pinnedBy = (p) => {
+  const transcriptOf = p.transcriptOf;
+  p.transcriptOf = async (r, n, o) => { p.calls.pinned = o.acceptedComposeHashes; return transcriptOf(r, n, o); };
+  return p;
+};
+
+test('content: a box whose compose is on no list but differs from a published release only in free fields is VERIFIED, read the same as exact', async () => {
+  const p = pinnedBy(parts({ references: [release(), { compose_hash: COMPOSE_HASH, app_compose: COMPOSE, state: 'retired', retired_at: '2026-12-23T02:52:08Z', approved: false }] }));
+
+  const result = await run(p);
+
+  assert.equal(line(result, 'release').status, 'pass');
+  assert.match(line(result, 'release').detail, /^box-rel-2 \(\w{8}, upcoming\): the measured compose is a published release's; MRTD and RTMR0\.\.2 equal the published values$/);
+  assert.doesNotMatch(line(result, 'release').detail, /recipe|exact|content/i);
+  assert.ok(p.calls.pinned.includes(COMPOSE_HASH));
+  assert.deepEqual(p.calls.channelCompose, p.calls.pinned);
+  assert.equal(result.release.compose_match, 'recipe');
+  assert.equal(result.verified, true);
+});
+
+test('content: no rules published, a retired or unapproved release, a non-free change, or a different OS: NOT VERIFIED', async () => {
+  const cases = [
+    release({ compose_rules: null }),
+    release({ state: 'retired', retired_at: '2026-12-23T00:00:00Z' }),
+    release({ approved: false }),
+    release({ compose_rules: { ...STRICT, free_fields: ['salt'] } }),
+  ];
+  for (const reference of cases) {
+    const p = pinnedBy(parts({ references: [reference] }));
+    const result = await run(p);
+    assert.match(line(result, 'release').detail, /is not on Trishool's list/);
+    assert.ok(!p.calls.pinned.includes(COMPOSE_HASH));
+    assert.equal(result.verified, false);
+  }
+  const os = await run(parts({ references: [release({ mrtd: '9'.repeat(96) })] }));
+  assert.match(line(os, 'release').detail, /OS differs from the published release: MRTD/);
+  assert.equal(os.verified, false);
+});
+
+test('content: a pre-launch script that differs from the release passes only when the published proof shows it reviewed', async () => {
+  const scripted = release({ compose_hash: createHash('sha256').update(SCRIPTED).digest('hex'), app_compose: SCRIPTED, compose_rules: WIDE });
+  const box = (pre_launch) => [{ box_id: 'box-1', box_type: 'gpu-1', attestation: { pre_launch } }];
+
+  const flagged = await run(parts({ references: [scripted], boxes: box({ status: 'flagged', sha256: 'f'.repeat(64) }) }));
+  const unlisted = await run(parts({ references: [scripted], boxes: [] }));
+  const none = await run(parts({ references: [scripted], boxes: box({ status: 'none', sha256: null }) }));
+  const strict = await run(parts({ references: [{ ...scripted, compose_rules: STRICT }], boxes: box({ status: 'none', sha256: null }) }));
+
+  assert.match(line(flagged, 'release').detail, /pre-launch script is not one Trishool reviewed/);
+  assert.equal(flagged.verified, false);
+  assert.equal(unlisted.verified, false);
+  assert.equal(line(none, 'release').status, 'pass');
+  assert.equal(strict.verified, false);
+});
+
+test('content: --accept-compose without the box compose still fails', async () => {
+  const result = await run(parts({ references: [release()] }), { acceptedComposeHashes: [release().compose_hash] });
+
+  assert.equal(line(result, 'release').status, 'fail');
+  assert.equal(result.verified, false);
+});
+
 test('--accept-compose still narrows: a published release you did not name fails, one you named passes', async () => {
   const other = parts();
   const narrowed = await run(other, { acceptedComposeHashes: ['a'.repeat(64)] });

@@ -187,3 +187,28 @@ test('receipt lines carry plain names, in the Receipts card\'s order (Signed fir
   assert.deepEqual(result.lines.map((l) => l.name), ['Signed', 'Signed', 'Signed', 'Hardware', 'Fresh', 'Fresh', 'Keys', 'Code', 'Code', 'Model', 'Your bytes', 'Your bytes']);
   assert.deepEqual(result.lines.map((l) => l.id).slice(0, 3), ['receipt.format', 'receipt.signature', 'receipt.key']);
 });
+
+// A box admitted by content: its compose on no list, a published release's with only free fields
+// changed (the release published under the same release id, with its rules).
+function byContent(d, rules = { free_fields: ['name', 'salt'], extra_envs: [], checked_apart: [] }) {
+  const text = JSON.stringify({ ...JSON.parse(d.evidence.evidence.app_compose), name: 'another-name' });
+  const hash = createHash('sha256').update(text).digest('hex');
+  d.public.references = [{ ...d.public.references[1], name: d.receipt.box.box_release_id, compose_hash: hash, app_compose: text, compose_rules: rules }];
+  return d;
+}
+
+test('a receipt from a box admitted by content verifies (id-4 and receipt.release), read as an exact one', async () => {
+  const result = await verifyReceipt(fakes({ fetch: api((d) => byContent(d)) }));
+
+  assert.equal(status(result)['id-4'], 'pass');
+  assert.equal(status(result)['receipt.release'], 'pass');
+  assert.doesNotMatch(JSON.stringify(result.lines), /recipe|content match/i);
+});
+
+test('a receipt from a box whose compose differs in a field that is not free: id-4 and receipt.release fail', async () => {
+  const result = await verifyReceipt(fakes({ fetch: api((d) => byContent(d, { free_fields: ['salt'], extra_envs: [], checked_apart: [] })) }));
+
+  assert.equal(status(result)['id-4'], 'fail');
+  assert.equal(status(result)['receipt.release'], 'fail');
+  assert.equal(result.verified, false);
+});
