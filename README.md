@@ -13,7 +13,7 @@ service, the image registries, and this repository).
 | Private | `id-6` | Phala's channel check knows TLS and X25519 only: shown as `N/A` | `@phala/aci-verifier` |
 | Keys | `id-5` | key custody: the key provider measured into RTMR3 (the `key-provider` event) is a KMS we trust: our own dstack KMS, or one on Phala's public KMS list. See [Key custody](#key-custody-id-5) | this tool |
 | Code | `id-4` | the running compose is measured into RTMR3 and is on Trishool's published list | `@phala/aci-verifier` |
-| Code | `release` | that release is on Trishool's published list, in full: its `app_compose` is published and hashes to the measured compose, and the box's MRTD and RTMR0..2 equal the published ones. See [Releases](#releases-no-pinning) | this tool |
+| Code | `release` | that release is on Trishool's published list, in full: its `app_compose` is published and hashes to the measured compose (or the box's own measured `app_compose` matches a published release's as Trishool admits it, below), and the box's MRTD and RTMR0..2 equal the published ones. See [Releases](#releases-no-pinning) | this tool |
 | GPU | `gpu.fresh` | with `--gpu fresh`: NVIDIA signed the GPUs' evidence over a nonce derived from ours (NRAS v3, ES384 under NVIDIA's JWKS), and they are the same GPUs as the boot record measured into RTMR3: the UEIDs NVIDIA signed must equal the boot record's (shown as `same GPU as the boot record: PASS`; `--json` has both lists). On a CPU box it is `N/A`, not a failure: only when the measured boot has no GPU record (no `gpu-attestation` event in RTMR3), the measured compose reserves no GPU, and the box offers no GPU evidence. A multi-GPU box on Protected PCIe boots with dstack's GPU policy exactly `{"attest_gpu":false}` (measured in RTMR3, right after `compose-hash`) and so has no boot record: there every GPU must pass NVIDIA for our nonce, once each, and be exactly the GPUs (count and UEIDs) Trishool's list publishes for this box from its join proof, which NVIDIA passed. That rests on the platform's join proof, as the website's GPU row does; it is tested on a constructed 8-GPU fixture only, not yet on a live multi-GPU box | this tool |
 | Model | `weights` | the weights hash the proven keyset names (`subject.manifest_hash`) is the one Trishool publishes for that model release on this box's type (`/v1/public/attestations`: `models[].box_manifests[]`, and the box's `box_type` in `boxes[]`), as the website's Check now Model row checks it. A keyset with no weights hash is `N/A` (the website shows "No weights hash"); a model release or box not on the list fails. `--json` has a `weights` object | this tool |
 | Rebuild | `image:<name>` | each image the measured compose pins (and the engine the keyset names) is what its Dockerfile builds at the commit: see below. A release this machine has not seen before always gets this check, even with `--no-images` | this tool |
@@ -98,6 +98,17 @@ The box's release is followed from Trishool's public list, `GET <gateway>/v1/pub
 4. the images that compose pins rebuild from their source (`image:*`). The first time this machine
    sees a compose, its images are checked even with `--no-images`; only a full pass is remembered
    (`--state`), so later quick runs skip them and a new release gets the full check on its own.
+
+A compose that is not on the list itself passes the same way when the box's own `app_compose` (its
+SHA-256 is the compose hash measured into RTMR3, which `id-4` proves) differs from a current,
+approved entry's `app_compose` only in the fields that entry's `compose_rules` leave free: the same
+rule Trishool admits boxes by, with the same answers (`test/fixtures/compose_match_v1.json`, shared
+with the platform). Every other field must be equal; `allowed_envs` may add only the names the rules
+list. Rules wider than any Trishool uses are ignored. A field the rules leave to another check (the
+pre-launch script) must be what the box's published proof shows as reviewed, or the line fails. The
+MRTD and RTMR0..2 are compared with that entry's. The line reads the same as for a listed compose;
+`--json` keeps how it matched. Receipts (`receipt`) follow the same rule for `id-4` and
+`receipt.release`.
 
 If the list cannot be read, the line fails. `--json` has a `release` object (name, state, how the
 compose matched) and `new_release` when a release was seen for the first time.

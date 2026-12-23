@@ -11,6 +11,7 @@ import { checkFreshGpu as freshGpuCheck } from './gpu.mjs';
 import { checkImage as imageCheck } from './image/check.mjs';
 import { checkKeyCustody as custodyCheck } from './custody.mjs';
 import { checkRelease, followedHashes } from './release.mjs';
+import { apartDifferences, matchCompose, matchTargets, sha256Hex } from './compose.mjs';
 import { named } from './names.mjs';
 import { checkWeights } from './model.mjs';
 import { withDebugCheck } from './debug.mjs';
@@ -37,6 +38,29 @@ export function imagesOfCompose(appCompose) {
 }
 
 const nameOf = (ref) => ref.split('@')[0].split('/').pop();
+
+/**
+ * The published release the report's own app-compose matches by content, when its hash is on no
+ * list (and in --accept-compose, if given): {hash, target, problem}. A field the release's rules
+ * leave to another check (the pre-launch script) must be what the box's published proof shows as
+ * reviewed (`allowed` with that script's sha256, or `none` for no script); otherwise `problem`.
+ */
+export function contentMatch({ report, references, accepted, given, publicList, serverId }) {
+  const text = report.attestation?.evidence?.app_compose;
+  if (references === undefined || typeof text !== 'string') return null;
+  const hash = sha256Hex(text);
+  if (accepted.includes(hash) || (given.length && !given.includes(hash))) return null;
+  const { target } = matchCompose(text, hash, matchTargets(references));
+  if (!target) return null;
+  if (apartDifferences(text, target).length === 0) return { hash, target, problem: null };
+  const script = JSON.parse(text).pre_launch_script;
+  const listed = [...(publicList.boxes ?? []), ...(publicList.last_proven ?? [])].find((b) => serverId && b.box_id === serverId);
+  const shown = listed?.attestation?.pre_launch ?? null;
+  const reviewed = typeof script === 'string' && script
+    ? shown?.status === 'allowed' && String(shown.sha256 ?? '').toLowerCase() === sha256Hex(script)
+    : shown?.status === 'none';
+  return { hash, target, problem: reviewed ? null : `the box's pre-launch script is not one Trishool reviewed (its published proof says ${shown?.status ?? 'nothing'})` };
+}
 
 export async function verifyBox(options) {
   const {
@@ -76,7 +100,6 @@ export async function verifyBox(options) {
     ? `releases: Trishool's list (${listUrl}), narrowed by your --accept-compose to ${accepted.length} compose hash(es)`
     : `releases: followed from Trishool's list (${listUrl}), ${accepted.length} compose hash(es); no pin needed, the release line checks the box's against it`);
   result.accepted_compose_hashes = accepted;
-  const pinned = accepted.length ? accepted : [NOTHING_PUBLISHED];
 
   // 1. Our report, for our nonce, checked by Phala's verifier. A saved report must come with the
   //    nonce it was asked for: without it nothing shows the report is fresh.
@@ -100,6 +123,11 @@ export async function verifyBox(options) {
     notes.push('saved report: checked as it was fetched; how fresh it is depends on when its nonce was asked for');
   }
   result.server_id = report.trishool?.server_id ?? null;
+  // A compose on no list passes when its measured text matches a published release's as admission
+  // matches it: its hash is then given to id-4, which proves RTMR3 measured exactly that text.
+  const content = contentMatch({ report, references, accepted, given, publicList, serverId: result.server_id });
+  const followed = content ? [...accepted, content.hash] : accepted;
+  const pinned = followed.length ? followed : [NOTHING_PUBLISHED];
   log('report: @phala/aci-verifier');
   const transcript = await transcriptOf(report, nonce, { online: true, acceptedComposeHashes: pinned });
   // Hardware fails on a TDX debug TD (the website's and the platform's rule), read from the verified quote.
@@ -116,7 +144,7 @@ export async function verifyBox(options) {
   const phalaOk = PHALA_REQUIRED.every((id) => transcript.lines.some((l) => l.id === id && l.status === 'pass'));
 
   // The release: on Trishool's list, with its compose text and OS measurements published.
-  const release = checkRelease({ composeHash: transcript.composeHash, quote: report.attestation?.evidence?.quote, references, listError, listUrl, given });
+  const release = checkRelease({ composeHash: transcript.composeHash, quote: report.attestation?.evidence?.quote, references, listError, listUrl, given, content });
   lines.push({ id: release.id, title: release.title, status: release.status, detail: release.detail, by: 'trishool-verify' });
   result.release = { status: release.status, ...release.evidence };
 

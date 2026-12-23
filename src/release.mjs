@@ -4,6 +4,8 @@
 //   1. the compose hash measured into RTMR3 is on the list (a `retired` entry is not: a backstop);
 //   2. the entry publishes app_compose, and sha256(app_compose) is that compose hash;
 //   3. the OS measurements in the verified quote (MRTD, RTMR0..2) equal the entry's.
+// A compose not listed itself passes when its measured text matches a published release's as
+// admission matches it (compose.mjs), checked against that release the same way.
 // The images that compose pins are checked against their source apart (image:* lines, and the
 // first-seen rule in verify.mjs). --accept-compose narrows the list further, as before.
 
@@ -40,14 +42,17 @@ export function followedHashes(references, given = []) {
  * measurement did not verify), quote (raw hex), references (the list, or undefined if unreadable),
  * listError, listUrl, given (--accept-compose hashes).
  */
-export function checkRelease({ composeHash, quote, references, listError, listUrl, given = [] }) {
+export function checkRelease({ composeHash, quote, references, listError, listUrl, given = [], content = null }) {
   const line = (status, detail, evidence = {}) => ({ id: LINE_ID, title: TITLE, status, detail, evidence });
   if (references === undefined) return line('fail', `could not read Trishool's list ${listUrl} (${listError ?? 'no answer'}): a release cannot be checked without it`);
   if (!composeHash) return line('fail', 'not checked: the compose measured into RTMR3 did not verify (id-4)');
   const hash = hex(composeHash);
   const entries = references.filter((r) => hex(r.compose_hash) === hash);
-  if (entries.length === 0) return line('fail', `compose ${h8(hash)} is not on Trishool's list (${listUrl})`, { compose_hash: hash });
   const current = entries.filter((r) => !isRetired(r));
+  // Not listed itself, but the box's measured compose matches a published release's as admission
+  // matches it (compose.mjs): checked against that release, and read the same as an exact pass.
+  if (current.length === 0 && content && hex(content.hash) === hash) return contentRelease({ hash, quote, content, line });
+  if (entries.length === 0) return line('fail', `compose ${h8(hash)} is not on Trishool's list (${listUrl})`, { compose_hash: hash });
   if (current.length === 0) {
     const r = entries[0];
     return line('fail', `release ${r.name ?? '(unnamed)'} (${h8(hash)}) is not on Trishool's list: taken off ${r.retired_at ?? '(date not given)'}`, { compose_hash: hash, name: r.name ?? null, state: r.state });
@@ -68,13 +73,30 @@ export function checkRelease({ composeHash, quote, references, listError, listUr
   const full = textOk.filter((r) => OS_FIELDS.every((f) => typeof r[f] === 'string' && r[f]));
   if (full.length === 0) return line('fail', `release not published in full: Trishool's list has no OS measurements (MRTD, RTMR0..2) for ${h8(hash)}`, evidence);
   const match = full.find((r) => OS_FIELDS.every((f) => hex(r[f]) === measured[f]));
-  if (!match) {
-    const r = full[0];
-    const differ = OS_FIELDS.filter((f) => hex(r[f]) !== measured[f]).map((f) => `${f.toUpperCase()} box ${measured[f].slice(0, 12)}… ≠ published ${hex(r[f]).slice(0, 12)}…`);
-    return line('fail', `OS differs from the published release: ${differ.join('; ')}`, evidence);
-  }
-  // An exact and a content match read the same;
-  // how it matched stays in the evidence, for --json.
-  return line('pass', `${match.name ?? '(unnamed)'} (${h8(hash)}, ${match.state}): published app_compose hashes to the measured compose; MRTD and RTMR0..2 equal the published values`,
-    { ...evidence, name: match.name ?? null, state: match.state ?? null, compose_match: match.compose_match ?? null, compose_reference: match.compose_reference ?? null });
+  if (!match) return line('fail', osDiffers(full[0], measured), evidence);
+  return passLine(line, hash, match, { ...evidence, compose_match: match.compose_match ?? null, compose_reference: match.compose_reference ?? null });
+}
+
+function osDiffers(r, measured) {
+  const differ = OS_FIELDS.filter((f) => hex(r[f]) !== measured[f]).map((f) => `${f.toUpperCase()} box ${measured[f].slice(0, 12)}… ≠ published ${hex(r[f]).slice(0, 12)}…`);
+  return `OS differs from the published release: ${differ.join('; ')}`;
+}
+
+// An exact and a content match read the same; how it matched stays in the evidence, for --json.
+function passLine(line, hash, match, evidence) {
+  return line('pass', `${match.name ?? '(unnamed)'} (${h8(hash)}, ${match.state}): the measured compose is a published release's; MRTD and RTMR0..2 equal the published values`,
+    { ...evidence, name: match.name ?? null, state: match.state ?? null });
+}
+
+/** The release line for a compose matched by content: `content` is {hash, target, problem}. */
+function contentRelease({ hash, quote, content, line }) {
+  const { target } = content;
+  const evidence = { compose_hash: hash, name: target.name ?? null, state: target.state ?? null, compose_match: 'recipe', compose_reference: `${target.name ?? '(unnamed)'} (${hex(target.compose_hash)})` };
+  if (content.problem) return line('fail', content.problem, evidence);
+  const measured = osOfQuote(quote);
+  evidence.os = measured;
+  if (OS_FIELDS.some((f) => !measured[f])) return line('fail', 'not checked: the quote is too short to read MRTD and RTMR0..2', evidence);
+  if (!OS_FIELDS.every((f) => typeof target[f] === 'string' && target[f])) return line('fail', `release not published in full: Trishool's list has no OS measurements (MRTD, RTMR0..2) for ${h8(hash)}`, evidence);
+  if (!OS_FIELDS.every((f) => hex(target[f]) === measured[f])) return line('fail', osDiffers(target, measured), evidence);
+  return passLine(line, hash, target, evidence);
 }
