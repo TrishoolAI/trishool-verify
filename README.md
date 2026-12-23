@@ -40,6 +40,18 @@ each line's `id` and adds its `name`.
 
 Node 22.15 or later. For the engine image, also `python3` (it re-applies our vLLM patch).
 
+From npm (no clone):
+
+```bash
+npx @trishool/verify https://api.trishool.ai <model> --key-file ~/trishool-key.txt --gpu fresh
+```
+
+Until a stable release is out, the build from the `dev` branch is on the `dev` tag:
+`npx @trishool/verify@dev …`. Its version names the commit it was built from
+(`0.1.0-dev.<short sha>`).
+
+Or from this repo:
+
 ```bash
 git clone https://github.com/TrishoolAI/trishool-verify && cd trishool-verify
 npm ci

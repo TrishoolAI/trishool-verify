@@ -1,14 +1,35 @@
 {
   "name": "@trishool/verify",
-  "version": "0.1.0",
-  "private": true,
-  "repository": { "type": "git", "url": "git+https://github.com/TrishoolAI/trishool-verify.git" },
-  "license": "MIT",
+  "version": "0.1.0-dev.0",
   "description": "trishool-verify: check a Trishool box yourself. Phala's ACI checks, our ML-KEM channel, fresh GPU evidence and the images against this repo, in one verdict.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TrishoolAI/trishool-verify.git"
+  },
+  "homepage": "https://github.com/TrishoolAI/trishool-verify#readme",
+  "bugs": {
+    "url": "https://github.com/TrishoolAI/trishool-verify/issues"
+  },
   "type": "module",
-  "bin": { "trishool-verify": "./bin/trishool-verify.mjs" },
-  "engines": { "node": ">=22.15.0" },
-  "scripts": { "test": "node --test test/*.test.mjs" },
+  "bin": {
+    "trishool-verify": "./bin/trishool-verify.mjs"
+  },
+  "files": [
+    "bin/",
+    "src/",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
   "dependencies": {
     "@noble/ciphers": "2.5.0",
     "@noble/post-quantum": "0.8.0",
