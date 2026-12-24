@@ -240,7 +240,26 @@ export async function checkImage(options) {
       }
       return baseFiles.get(path);
     };
-    const context = { source, commit: commitFull, stage, base, image, python, fetch, registry, seen, baseEntry, notes: out.notes, packages: [] };
+    // One base-image file's bytes, for a rule that rebuilds a patched file from the original. Read
+    // top layer first; each layer read is checked against the base's diff ids like baseEntry.
+    const baseBytes = new Map();
+    const baseFile = async (path) => {
+      if (baseBytes.has(path)) return baseBytes.get(path);
+      let found;
+      for (let i = base.manifest.layers.length - 1; i >= 0 && found === undefined; i -= 1) {
+        const descriptor = base.manifest.layers[i];
+        log(`image ${ref}: base layer ${i} (${descriptor.size} bytes), for the original of ${abs(path)}`);
+        const layer = await readLayer(await registry.blob(base, descriptor.digest), descriptor.mediaType, { keep: (p) => p === path });
+        if (layer.diffId !== baseIds[i]) throw new Error(`base layer ${i}: its contents hash to ${layer.diffId}, the base config says ${baseIds[i]}`);
+        const hit = layer.entries.find((e) => e.path === path && e.type !== 'whiteout');
+        if (hit) found = hit.type === 'file' ? hit : null;
+        else if (layer.entries.some((e) => (e.type === 'whiteout' && (e.path === path || path.startsWith(`${e.path}/`))) || (e.type === 'opaque' && path.startsWith(`${e.path}/`)))) found = null;
+      }
+      const data = found?.data;
+      baseBytes.set(path, data);
+      return data;
+    };
+    const context = { source, commit: commitFull, stage, base, image, python, fetch, registry, seen, baseEntry, baseFile, notes: out.notes, packages: [] };
     for (let i = 0; i < Math.min(ours.length, instructions.length); i += 1) {
       const ins = instructions[i];
       if (ins.op === 'ARG') for (const [k, v] of ins.pairs) vars[k] = stage.buildArgs[k] ?? v ?? '';
