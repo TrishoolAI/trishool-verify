@@ -6,7 +6,7 @@
 
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -26,6 +26,10 @@ const SCRIPT_FILES = { 'etc/hosts.allow': 'libwrap0', 'etc/hosts.deny': 'libwrap
 const TOP_DIRS = /^(etc|tmp|root|var|usr|opt|run|home|srv|data|app)$/;
 const BYTECODE = /^(.*)\/__pycache__\/([^/.]+)\.cpython-\d+(\.opt-\d)?\.pyc$/;
 const PATCHED = /(dist|site)-packages\/(vllm\/distributed\/kv_transfer\/kv_connector\/v1\/example_hidden_states_connector\.py)$/;
+// Builds with GLM_LOOP_PATCH=1: image/patch_glm_loop_nvfp4.py edits vLLM's glm_loop model file in
+// place and deletes that file's stale bytecode. The original is the base image's own file.
+const GLM_LOOP = /^(.*(?:dist|site)-packages\/)(vllm\/models\/glm_loop\/nvidia\/model\.py)$/;
+const GLM_LOOP_BYTECODE = /(?:dist|site)-packages\/vllm\/models\/glm_loop\/nvidia\/__pycache__\/model\.cpython-\d+(\.opt-\d)?\.pyc$/;
 
 /** Shell words of `rm` targets in a command: `rm -rf a b && …` → ['a', 'b']. */
 export function rmTargets(command) {
@@ -179,6 +183,44 @@ async function patchedConnector(path, ctx, patchSource) {
   }
 }
 
+/** The base image's glm_loop model file with our patch script run on it, as the build ran it: the
+ *  script finds the file by importing vllm.models.glm_loop.nvidia.model, so it runs against a stand-in
+ *  vllm package (empty __init__.py files, first on sys.path) that holds only the original file. */
+async function patchedGlmLoop(path, ctx, patchSource) {
+  const relative = GLM_LOOP.exec(path)[2];
+  const original = await ctx.baseFile?.(path);
+  if (original === undefined) return { why: `${abs(path)} is not in the base image, so the original cannot be read` };
+  const script = await ctx.source.file(ctx.commit, patchSource);
+  if (script === undefined) return { why: `${patchSource} is not in the commit` };
+  const dir = await mkdtemp(join(tmpdir(), 'trishool-verify-'));
+  try {
+    const parts = relative.split('/');
+    for (let i = 1; i < parts.length; i += 1) {
+      await mkdir(join(dir, ...parts.slice(0, i)), { recursive: true });
+      await writeFile(join(dir, ...parts.slice(0, i), '__init__.py'), '');
+    }
+    await writeFile(join(dir, ...parts), original);
+    await writeFile(join(dir, 'patch.py'), script);
+    const runner = `import runpy, sys; sys.path.insert(0, ${JSON.stringify(dir)}); runpy.run_path(${JSON.stringify(join(dir, 'patch.py'))}, run_name='__main__')`;
+    await run(ctx.python ?? 'python3', ['-I', '-B', '-c', runner], { timeout: 60_000 });
+    return { sha256: sha256(await readFile(join(dir, ...parts))) };
+  } catch (error) {
+    return { why: `could not run ${patchSource} with ${ctx.python ?? 'python3'}: ${error.code ?? error.message}` };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}
+
+/** cp SOURCE DEST pairs of a command (after variable substitution), as image paths without the
+ *  leading slash. Plain files only: flags are skipped, globs and several sources are not taken. */
+export function cpPairs(command) {
+  const pairs = [];
+  for (const m of command.matchAll(/(?:^|[\s;&|(])cp\s+((?:-[a-zA-Z]+\s+)*)("?)([^\s"*?]+)\2\s+("?)([^\s"*?;&|)]+)\4(?=\s|$|[;&|)])/g)) {
+    pairs.push({ from: m[3].replace(/^\/+/, ''), to: m[5].replace(/^\/+/, '') });
+  }
+  return pairs;
+}
+
 /** Classify every entry of a RUN layer. Returns [{ path, verdict, why }]. */
 export async function runRules(ins, layer, ctx) {
   const command = substitute(ins.command, ctx.vars);
@@ -212,6 +254,8 @@ export async function runRules(ins, layer, ctx) {
   }
 
   const patchMount = (ins.mounts ?? []).find((m) => /patch_hidden_states_cpu\.py$/.test(m.source ?? ''));
+  const glmMount = (ins.mounts ?? []).find((m) => /patch_glm_loop_nvfp4\.py$/.test(m.source ?? ''));
+  const copies = cpPairs(command);
   for (const e of layer.entries) {
     items.push(await classify(e));
   }
@@ -224,6 +268,7 @@ export async function runRules(ins, layer, ctx) {
     if (e.type === 'whiteout') {
       if (removed.some((re) => re.test(p))) return { path: p, verdict: 'explained', why: 'removed by an rm in this step' };
       if (uninstalled.some((name) => new RegExp(`(^|/)(${name}|${name}-[^/]+\\.dist-info|${name}x?)$`).test(p))) return { path: p, verdict: 'explained', why: `removed by pip uninstall ${uninstalled.join(' ')}` };
+      if (glmMount && GLM_LOOP_BYTECODE.test(p)) return { path: p, verdict: 'explained', why: `stale bytecode of the glm_loop model file, deleted by ${glmMount.source} after it patches that file` };
       return { path: p, verdict: 'unexplained', why: 'a removal this step does not ask for' };
     }
     if (e.type === 'opaque') return { path: p, verdict: 'unexplained', why: 'directory replaced wholesale (opaque)' };
@@ -233,6 +278,19 @@ export async function runRules(ins, layer, ctx) {
       return want.sha256 === e.sha256
         ? { path: p, verdict: 'same', why: `vLLM ${want.revision.slice(0, 12)}'s file with ${patchMount.source} applied` }
         : { path: p, verdict: 'differs', why: `not vLLM ${want.revision.slice(0, 12)}'s file with ${patchMount.source} applied` };
+    }
+    if (glmMount && GLM_LOOP.test(p) && e.type === 'file') {
+      const want = await patchedGlmLoop(p, ctx, glmMount.source);
+      if (want.sha256 === undefined) return { path: p, verdict: 'unexplained', why: want.why };
+      return want.sha256 === e.sha256
+        ? { path: p, verdict: 'same', why: `the base image's file with ${glmMount.source} applied` }
+        : { path: p, verdict: 'differs', why: `not the base image's file with ${glmMount.source} applied` };
+    }
+    const copied = e.type === 'file' && copies.find((c) => c.to === p);
+    if (copied) {
+      const from = ctx.seen.get(copied.from);
+      if (from?.type === 'file' && from.sha256 === e.sha256) return { path: p, verdict: 'same', why: `copied by cp from ${abs(copied.from)}, which an earlier layer of ours brought (checked there)` };
+      if (from?.type === 'file') return { path: p, verdict: 'differs', why: `cp names ${abs(copied.from)} as its source, but the bytes differ` };
     }
     const record = python.files.get(p);
     if (record && (e.type === 'file' || e.type === 'symlink')) {
