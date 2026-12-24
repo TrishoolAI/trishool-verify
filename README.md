@@ -13,9 +13,13 @@ receipt without taking our word for it.
 
 Full guide: https://trishool.ai/docs/providers/verify
 
+In this README: [Quick start](#quick-start), [the three commands](#the-three-commands),
+[reading the result](#reading-the-result), [running it on a schedule](#run-it-on-a-schedule).
+
 ## Quick start
 
-Node 22.15 or later.
+You need Node 22.15 or later, and for a box check a Trishool API key
+([get one](https://trishool.ai/docs/providers/get-access)).
 
 ```bash
 # Check a box serving a model (needs your Trishool API key in a file)
@@ -30,6 +34,9 @@ npx @trishool/verify image ghcr.io/trishoolai/trishool-engine@sha256:<digest>
 
 `<model>` is a model id from the API's model list. The key file holds only your API key; it is
 read, used for one fresh check, and never printed.
+
+A box check ends with `VERDICT: VERIFIED` and exit code 0. It takes about 3 minutes; with
+`--no-images`, about 15 seconds. It sends one small sealed request (a few tokens).
 
 ## The three commands
 
@@ -47,7 +54,7 @@ Asks the API for a fresh proof made for a random nonce chosen on your machine, t
 | Fresh | the proof was made for your nonce and the box's keys are still in force |
 | Private | a real sealed request to the box's attested key was opened by that box, and its signed receipt matches |
 | Keys | the service that gave the box its keys is on a trusted list fetched at run time, or one you pinned |
-| Code | the code that booted is measured into the quote and is a release Trishool publishes in full; its pre-launch script is none or one Trishool reviewed (the published proof's status, judged as enforced admission judges it) |
+| Code | the code that booted is measured into the quote and is a release Trishool publishes in full. If the box ran a script before launch, it is one Trishool reviewed |
 | GPU | with `--gpu fresh`: NVIDIA signed fresh evidence over your nonce for the GPUs the box booted with |
 | Model | the weights hash in the proof is the one Trishool publishes for that model |
 | Rebuild | each image the box runs matches what its Dockerfile builds from public source |
@@ -100,6 +107,13 @@ when every line that ran passed. Anything else reads `NOT VERIFIED`.
 
 `--json <file>` (or `--json -`) writes the full result for scripts: hashes and ids, never prompt
 or answer text. `--help` lists every option.
+
+## Run it on a schedule
+
+One check proves a box today. To keep proving it, run the box check from cron, GitHub Actions or
+a Kubernetes CronJob and alert when the exit code is not 0. Ready-made templates:
+[Automate it](https://trishool.ai/docs/providers/automate). To have a coding agent install and test the monitor for
+you: [Set it up with an agent](https://trishool.ai/docs/providers/agent).
 
 ## What it does not prove
 
