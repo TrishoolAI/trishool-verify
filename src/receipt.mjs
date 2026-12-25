@@ -20,6 +20,10 @@ import { named } from './names.mjs';
 import { apartDifferences, checkPreLaunch, matchCompose, matchTargets, sha256Hex as textSha256 } from './compose.mjs';
 
 const TIMEOUT_MS = 120_000;
+// The platform saves receipts in batches a few seconds after the answer (seen 2 to 10 s on
+// 25 Dec); until then GET /v1/receipts/{id} answers 404 receipt_pending. Wait, never fail on it.
+const PENDING_WAIT_MS = 30_000;
+const PENDING_POLL_MS = 1_000;
 const HEX64 = /^[0-9a-f]{64}$/;
 const SHA = /^sha256:[0-9a-f]{64}$/;
 
@@ -100,6 +104,8 @@ export async function verifyReceipt(options) {
     verifyComposeMeasurement = phalaCompose,
     checkKeyCustody = custodyCheck,
     log = () => {},
+    sleep = (ms) => new Promise((done) => setTimeout(done, ms)),
+    pendingWaitMs = PENDING_WAIT_MS,
   } = options;
   const base = options.api.replace(/\/+$/, '');
   const lines = [];
@@ -112,12 +118,30 @@ export async function verifyReceipt(options) {
     return answer.json();
   };
 
+  // A receipt asked for right after its answer may not be saved yet (receipt_pending): wait.
+  const getReceipt = async (id) => {
+    const path = `/v1/receipts/${encodeURIComponent(id)}`;
+    const until = Date.now() + pendingWaitMs;
+    for (let waited = false; ; waited = true) {
+      const answer = await fetch(`${base}${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
+      if (answer.ok) {
+        if (waited) notes.push('the receipt was not saved yet when first asked; it was read once the platform had saved it');
+        return answer.json();
+      }
+      const code = answer.status === 404 ? await answer.json().then((body) => body?.error?.code, () => undefined) : undefined;
+      if (code !== 'receipt_pending') throw new Error(`GET ${path}: HTTP ${answer.status}${code ? ` ${code}` : ''}`);
+      if (Date.now() >= until) throw new Error(`GET ${path}: still not saved after ${Math.round(pendingWaitMs / 1000)} s (receipt_pending); try again later`);
+      log('receipt: not saved yet, waiting');
+      await sleep(PENDING_POLL_MS);
+    }
+  };
+
   // 0. The receipt: given, or by id.
   let receipt = options.receipt;
   if (receipt === undefined) {
     log(`receipt: ${options.receiptId}`);
     try {
-      receipt = (await get(`/v1/receipts/${encodeURIComponent(options.receiptId)}`)).receipt;
+      receipt = (await getReceipt(options.receiptId)).receipt;
     } catch (error) {
       add('receipt.format', 'the receipt is a well-formed v2 trishool-receipt', 'fail', error.message);
       return finish();

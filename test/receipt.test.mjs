@@ -247,3 +247,40 @@ test('pre-launch: a receipt whose attestation stored flagged, unknown or nothing
   assert.equal(missing.pre_launch.refusal, 'pre_launch_unknown');
   assert.equal(other.pre_launch.refusal, 'pre_launch_not_allowed');
 });
+
+// 25 Dec: the platform saves receipts a few seconds after the answer; until then 404 receipt_pending.
+function pendingFor(times, inner = api()) {
+  let left = times;
+  return async (url) => {
+    if (new URL(url).pathname.startsWith('/v1/receipts/') && left > 0) {
+      left -= 1;
+      return { ok: false, status: 404, json: async () => ({ error: { code: 'receipt_pending', message: 'this receipt is not saved yet; retry shortly' } }) };
+    }
+    return inner(url);
+  };
+}
+
+test('a receipt not saved yet (receipt_pending) is waited for, then verified', async () => {
+  const slept = [];
+  const result = await verifyReceipt(fakes({ fetch: pendingFor(3), sleep: async (ms) => slept.push(ms) }));
+
+  assert.equal(status(result)['receipt.format'], 'pass');
+  assert.equal(result.verified, true);
+  assert.equal(slept.length, 3);
+  assert.ok(result.notes.some((n) => n.includes('not saved yet')));
+});
+
+test('a receipt still pending after the wait fails with a clear message', async () => {
+  const result = await verifyReceipt(fakes({ fetch: pendingFor(1000), sleep: async () => {}, pendingWaitMs: 0 }));
+
+  assert.equal(status(result)['receipt.format'], 'fail');
+  assert.match(result.lines[0].detail, /still not saved .*receipt_pending/);
+});
+
+test('an unknown receipt (404 without receipt_pending) fails at once, no waiting', async () => {
+  let slept = 0;
+  const result = await verifyReceipt(fakes({ receiptId: 'rcpt-unknown', sleep: async () => (slept += 1) }));
+
+  assert.equal(status(result)['receipt.format'], 'fail');
+  assert.equal(slept, 0);
+});
