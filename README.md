@@ -74,6 +74,10 @@ box's session key, bound into an Intel TDX quote, measuring a published release.
 `--request` and `--answer` (the exact bytes you sent and got) to check they are the ones the
 receipt names. No API key needed.
 
+A receipt keeps the model name it was signed with. If the model was renamed later, its weights
+still check against the hash Trishool publishes for that release under the earlier name, and the
+Model line says so.
+
 ### `image`: does this image match its source?
 
 ```bash
