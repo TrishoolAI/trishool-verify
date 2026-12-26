@@ -309,17 +309,22 @@ export async function verifyReceipt(options) {
   add(preLaunch.id, preLaunch.title, preLaunch.status, preLaunch.detail);
   result.pre_launch = { status: preLaunch.status, ...preLaunch.evidence };
 
-  // receipt.weights: the weights the receipt names are a published manifest of that model release.
+  // receipt.weights: the weights the receipt names are a published manifest of that model release,
+  // under its current name or one it was served under before a rename (a receipt keeps the name it
+  // was signed with; the manifest's engine_settings.served_model_name is part of the hash).
   const wanted = receipt.weights_manifest_hash.slice('sha256:'.length);
   const model = (pub.models ?? []).find((m) => m.model_release_id === receipt.model_release_id);
-  const published = (model?.box_manifests ?? []).map((b) => b.manifest_hash);
+  const { current, before } = publishedManifests(model);
+  const published = [...current, ...before];
+  const earlier = !current.includes(wanted) && before.includes(wanted);
   const boxSaid = evidence.weight_hashes?.manifest_hash;
   const weightsOk = published.includes(wanted) && (boxSaid === undefined || boxSaid === wanted);
   add('receipt.weights', 'weights_manifest_hash is a published manifest of the model release', weightsOk ? 'pass' : 'fail',
     !model ? `model release ${receipt.model_release_id} is not on the public list`
-      : !published.includes(wanted) ? `${short(wanted)} is not among ${model.model_id}'s ${published.length} published manifest(s)`
+      : !published.includes(wanted) ? `${short(wanted)} is not among ${model.model_id}'s ${current.length} published manifest(s)${before.length ? ` or its ${before.length} under earlier names` : ''}`
         : boxSaid !== undefined && boxSaid !== wanted ? `the box's evidence reported manifest ${short(boxSaid)}, the receipt ${short(wanted)}`
-          : `${short(wanted)} is published for ${model.model_id} (${model.state}); the box reported the same at attestation`);
+          : earlier ? `${short(wanted)} is published for this release under an earlier name (the receipt is signed as ${receipt.model}; the release is now ${model.model_id}, ${model.state}); the box reported the same at attestation`
+            : `${short(wanted)} is published for ${model.model_id} (${model.state}); the box reported the same at attestation`);
 
   // receipt.request / receipt.answer: only with the bytes the caller kept.
   if (options.requestSha256 !== undefined) {
@@ -348,6 +353,17 @@ export async function verifyReceipt(options) {
     result.verified = counted.length > 0 && counted.every((l) => l.status === 'pass') && ['receipt.signature', 'id-1', 'id-2', 'id-4'].every((id) => lines.some((l) => l.id === id));
     return result;
   }
+}
+
+/** A model release's published box manifest hashes: `current` (under the name it is served under
+ * now) and `before` (the same manifests under each name it was served under before a rename, from
+ * box_manifests[].manifest_hashes_before; empty when the list has none). Bare lowercase hex. */
+export function publishedManifests(model) {
+  const hex = (h) => (typeof h === 'string' ? h.toLowerCase().replace(/^sha256:/, '') : undefined);
+  const boxes = Array.isArray(model?.box_manifests) ? model.box_manifests : [];
+  const current = boxes.map((b) => hex(b.manifest_hash)).filter(Boolean);
+  const before = boxes.flatMap((b) => (Array.isArray(b.manifest_hashes_before) ? b.manifest_hashes_before : [])).map(hex).filter(Boolean);
+  return { current, before };
 }
 
 /** The published release a receipt's measured app-compose matches by content: {hash, target}, or

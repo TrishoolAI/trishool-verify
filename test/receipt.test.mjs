@@ -101,6 +101,58 @@ test('weights not published for the release, or a box release that is not a refe
   assert.equal(weights.verified || release.verified, false);
 });
 
+// A model renamed after the receipt was signed (26 Dec): the release's box manifests are now
+// published under the new name, and the hash the box signed under the old name is listed in
+// manifest_hashes_before. The receipt is untouched, so its signature still holds.
+const NEW_HASH = 'ab'.repeat(32);
+const renamed = (before) => (d) => {
+  const model = d.public.models[0];
+  model.model_id = 'sample-model-renamed';
+  const [box] = model.box_manifests;
+  if (before !== undefined) box.manifest_hashes_before = before(box.manifest_hash);
+  box.manifest_hash = NEW_HASH;
+  return d;
+};
+
+test('a receipt signed before a rename, with no earlier hashes published: the weights fail (fails closed)', async () => {
+  const result = await verifyReceipt(fakes({ fetch: api(renamed()) }));
+
+  assert.equal(status(result)['receipt.weights'], 'fail');
+  assert.equal(result.verified, false);
+});
+
+test('a hash listed as earlier for another release does not count for this one', async () => {
+  const result = await verifyReceipt(fakes({ fetch: api((d) => {
+    const signed = renamed()(d).public.models[0];
+    d.public.models.push({ ...structuredClone(signed), model_release_id: '00000000-0000-7000-8000-0000000000b2',
+      box_manifests: [{ box_type: 'gpu-1', manifest_hash: 'cd'.repeat(32), manifest_hashes_before: [dev.receipt.weights_manifest_hash.slice(7)] }] });
+    return d;
+  }) }));
+
+  assert.equal(status(result)['receipt.weights'], 'fail');
+  assert.equal(result.verified, false);
+});
+
+test('a receipt signed before a rename: its hash among the earlier ones published for the release passes, named as such', async () => {
+  const result = await verifyReceipt(fakes({ fetch: api(renamed((old) => ['ef'.repeat(32), old])) }));
+  const weights = result.lines.find((l) => l.id === 'receipt.weights');
+
+  assert.equal(weights.status, 'pass');
+  assert.match(weights.detail, /under an earlier name/);
+  assert.match(weights.detail, /signed as sample-model-0\.5b/);
+  assert.match(weights.detail, /now sample-model-renamed/);
+  assert.equal(result.verified, true);
+});
+
+test('a receipt signed under the current name: passes with no earlier-name wording', async () => {
+  const result = await verifyReceipt(fakes({ fetch: api((d) => ((d.public.models[0].box_manifests[0].manifest_hashes_before = ['ef'.repeat(32)]), d)) }));
+  const weights = result.lines.find((l) => l.id === 'receipt.weights');
+
+  assert.equal(weights.status, 'pass');
+  assert.doesNotMatch(weights.detail, /earlier name/);
+  assert.equal(result.verified, true);
+});
+
 test('an attestation revoked before the answer finished: id-3 fails', async () => {
   const result = await verifyReceipt(fakes({ fetch: api((d) => ((d.attestation.revoked_at = '2026-12-22T01:45:00Z'), d)) }));
 
