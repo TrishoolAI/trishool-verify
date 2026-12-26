@@ -14,7 +14,9 @@ const FREE_TYPES = {
   public_sysinfo: 'boolean', public_tcbinfo: 'boolean',
 };
 const EXTRA_ENVS = new Set(['DSTACK_DOCKER_REGISTRY', 'DSTACK_DOCKER_USERNAME', 'DSTACK_DOCKER_PASSWORD']);
-const CHECKED_APART = new Set(['pre_launch_script']);
+// Judged by another check: the pre-launch script, and the host's KMS key (26 Dec), which the
+// custody check judges against the KMS lists; here it must only be text.
+const CHECKED_APART = new Set(['pre_launch_script', 'key_provider_id']);
 const TEXT_FIELDS = new Set(['docker_compose_file']);
 
 export const sha256Hex = (text) => createHash('sha256').update(text, 'utf8').digest('hex');
@@ -149,6 +151,10 @@ function envsAllowed(found, reference, extra) {
 export function difference(box, reference, rules) {
   const fields = [...new Set([...Object.keys(box), ...Object.keys(reference)])].sort();
   for (const field of fields) {
+    if (field === 'key_provider_id' && rules.apart.has(field)) {
+      if (Object.hasOwn(box, field) && kindOf(box[field]) !== 'string') return field;
+      continue;
+    }
     if (rules.apart.has(field)) continue;
     if (field === 'init_script' && rules.scripts.size > 0) {
       if (unreviewed(box, rules.scripts)) return 'init_script_unknown';
